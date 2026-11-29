@@ -6176,6 +6176,8 @@ def od_page():
 @app.route('/api/od/request', methods=['POST'])
 @student_required
 def api_od_request():
+    guard=_require_od_medical_access(api=True)
+    if guard: return guard
     student=_resolve_student_for_user()
     if not student: return jsonify({'ok':False,'error':'Student profile not linked'}), 404
     reason=(request.form.get('reason') or '').strip()
@@ -6213,6 +6215,8 @@ def api_od_request():
 @app.route('/api/od/my')
 @student_required
 def api_od_my():
+    guard=_require_od_medical_access(api=True)
+    if guard: return guard
     student=_resolve_student_for_user()
     if not student: return jsonify({'ok':True,'requests':[]})
     _expire_od_requests_if_needed()
@@ -6503,6 +6507,8 @@ def api_od_review():
 @app.route('/api/od/proof/<int:rid>')
 @staff_required
 def api_od_proof(rid):
+    guard=_require_od_medical_access(api=True)
+    if guard: return guard
     if session.get('role')=='admin': abort(403)
     conn=_db(); c=conn.cursor(); c.execute('SELECT class_name,proof_path,proof_name FROM od_requests WHERE id=?',(rid,)); r=c.fetchone(); conn.close()
     if not r: abort(404)
@@ -6740,6 +6746,8 @@ def medical_page():
 @app.route('/api/medical/request', methods=['POST'])
 @student_required
 def api_medical_request():
+    guard=_require_od_medical_access(api=True)
+    if guard: return guard
     student = _resolve_student_for_user()
     if not student:
         return jsonify({'ok': False, 'error': 'Student profile not linked'}), 404
@@ -6808,6 +6816,8 @@ def api_medical_request():
 @app.route('/api/medical/my')
 @student_required
 def api_medical_my():
+    guard=_require_od_medical_access(api=True)
+    if guard: return guard
     student = _resolve_student_for_user()
     if not student:
         return jsonify({'ok': True, 'requests': []})
@@ -6829,6 +6839,8 @@ def api_medical_my():
 @app.route('/api/medical/cancel', methods=['POST'])
 @student_required
 def api_medical_cancel():
+    guard=_require_od_medical_access(api=True)
+    if guard: return guard
     data = request.get_json(silent=True) or request.form
     rid = data.get('request_id')
     student = _resolve_student_for_user()
@@ -6976,6 +6988,8 @@ def api_medical_review():
 @app.route('/api/medical/certificate/<int:rid>')
 @login_required
 def api_medical_certificate(rid):
+    guard=_require_od_medical_access(api=True)
+    if guard: return guard
     conn = _db(); c = conn.cursor()
     c.execute("SELECT student_id,class_name,certificate_path,certificate_name FROM medical_requests WHERE id=?", (rid,))
     row = c.fetchone(); conn.close()
