@@ -24,10 +24,12 @@
 
   {% if summary %}
   <div class="row g-2 mb-3">
-    <div class="col-6 col-md-3"><div class="card erp-card p-2 erp-kpi"><div class="label">Students</div><div class="value">{{ summary.total }}</div><div class="sub">in summary</div></div></div>
-    <div class="col-6 col-md-3"><div class="card erp-card p-2 erp-kpi"><div class="label">Credited</div><div class="value text-success">{{ summary.present }}</div><div class="sub">P/Late/OD/ML</div></div></div>
-    <div class="col-6 col-md-3"><div class="card erp-card p-2 erp-kpi"><div class="label">Absent/N only</div><div class="value text-danger">{{ summary.absent }}</div><div class="sub">no credited rows</div></div></div>
-    <div class="col-6 col-md-3"><div class="card erp-card p-2 erp-kpi"><div class="label">Rows</div><div class="value">{{ session_rows|length }}</div><div class="sub">period log rows</div></div></div>
+    <div class="col-6 col-md-2"><div class="card erp-card p-2 erp-kpi"><div class="label">Students</div><div class="value">{{ summary.students }}</div><div class="sub">in filtered scope</div></div></div>
+    <div class="col-6 col-md-2"><div class="card erp-card p-2 erp-kpi"><div class="label">Attendance %</div><div class="value {{ 'text-danger' if summary.attendance_pct < summary.threshold else 'text-success' }}">{{ summary.attendance_pct }}%</div><div class="sub">threshold {{ summary.threshold }}%</div></div></div>
+    <div class="col-6 col-md-2"><div class="card erp-card p-2 erp-kpi"><div class="label">Credited</div><div class="value text-success">{{ summary.credited }}</div><div class="sub">P/Late/OD/ML</div></div></div>
+    <div class="col-6 col-md-2"><div class="card erp-card p-2 erp-kpi"><div class="label">Absent/N</div><div class="value text-danger">{{ summary.absent }}</div><div class="sub">counted absences</div></div></div>
+    <div class="col-6 col-md-2"><div class="card erp-card p-2 erp-kpi"><div class="label">Defaulters</div><div class="value text-warning">{{ summary.defaulters }}</div><div class="sub">below threshold</div></div></div>
+    <div class="col-6 col-md-2"><div class="card erp-card p-2 erp-kpi"><div class="label">Rows</div><div class="value">{{ summary.rows }}</div><div class="sub">{{ summary.counted }} counted periods</div></div></div>
   </div>
   <div class="alert alert-secondary small py-2">{{ summary.note }}</div>
   {% endif %}
@@ -56,7 +58,7 @@
     <h5 class="erp-section-title mb-2">Student Summary</h5>
     <div class="erp-table-wrap"><table class="table table-sm erp-table align-middle mb-0"><thead><tr><th>Name</th><th>Reg No</th><th>Class</th><th>Credited</th><th>Absent/N</th><th>Total</th><th>%</th></tr></thead><tbody>
     {% for r in report_rows or [] %}
-      <tr><td>{{ rep_badge(r.student_role) }}{{ r.name }}</td><td>{{ r.reg_no }}</td><td>{{ r.class }}</td><td>{{ r.present }}</td><td>{{ r.absent }}</td><td>{{ r.total }}</td><td class="fw-bold {{ 'text-danger' if r.pct < 75 else 'text-success' }}">{{ r.pct }}%</td></tr>
+      <tr class="{{ 'table-warning' if r.defaulter else '' }}"><td>{{ rep_badge(r.student_role) }}{{ r.name }}</td><td>{{ r.reg_no }}</td><td>{{ r.class }}</td><td>{{ r.present }}</td><td>{{ r.absent }}</td><td>{{ r.total }}</td><td class="fw-bold {{ 'text-danger' if r.defaulter else 'text-success' }}">{{ r.pct }}%</td></tr>
     {% else %}<tr><td colspan="7" class="erp-empty">No summary data.</td></tr>{% endfor %}
     </tbody></table></div>
   </div>

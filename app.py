@@ -4022,20 +4022,28 @@ def attendance_record():
         a['total']+=1
         if st=='absent': a['absent']+=1
         elif st in ('present','late','od','medical'): a['present']+=1
+    try: threshold=float(get_setting('defaulter_threshold','75') or 75)
+    except Exception: threshold=75.0
     report_rows=[]
-    total=present=absent=0
+    students_count=present_students=absent_only=defaulters=0
+    counted_total=credited_total=absent_total=0
     for (sid,name,reg,cn),a in sorted(agg.items(), key=lambda x:((x[0][3] or ''),(x[0][1] or ''))):
-        total+=1; pcount=a['present']; acount=a['absent']; tcount=a['total']
-        if pcount>0: present+=1
-        if acount>0 and pcount==0: absent+=1
+        students_count+=1; pcount=a['present']; acount=a['absent']; tcount=a['total']
+        counted_total+=tcount; credited_total+=pcount; absent_total+=acount
+        if pcount>0: present_students+=1
+        if acount>0 and pcount==0: absent_only+=1
         pct=round((pcount/tcount*100),1) if tcount else 0
+        is_defaulter=bool(tcount and pct<threshold)
+        if is_defaulter: defaulters+=1
         status='Present/OD' if pcount>0 else 'Absent'
         report_rows.append({'id':sid,'name':name,'reg_no':reg or '','class':cn or '','status':status,
                             'student_role':session_roles.get(int(sid or 0),''),
-                            'present':pcount,'absent':acount,'total':tcount,'pct':pct,
+                            'present':pcount,'absent':acount,'total':tcount,'pct':pct,'defaulter':is_defaulter,
                             'first_in_fmt':'','last_out_fmt':'','duration':'','roll':reg or '','section':'','manual':f'{pcount} credited, {acount} absent, {pct}%'} )
+    attendance_pct=round((credited_total/counted_total*100),1) if counted_total else 0
     note='Period-session manual attendance (submitted sessions). Unmarked "-" rows are excluded; N counts as absent. Changes/overrides update attendance entries and are reflected in reports/student log. Missing exit never marks absent.'
     if not _is_admin_scope(): note+=' Staff view covers only sessions handled/submitted by you.'
+    if absence!='any': note+=' Absence filter active: table/summary rows are filtered; KPI percentages use the filtered counted rows shown here.'
     role=session.get('role') or 'staff'
     by=None
     if by_raw not in (None,''):
@@ -4056,10 +4064,13 @@ def attendance_record():
     erp_classes=sorted(get_classes(), key=lambda x:(str(x).upper()))
     if role!='admin' and not bool(session.get('is_hod')) and bool(session.get('is_advisor')) and session.get('advisor_class'):
         erp_classes=[session.get('advisor_class')]
+    summary={'students':students_count,'present_students':present_students,'absent_only':absent_only,'defaulters':defaulters,
+             'counted':counted_total,'credited':credited_total,'absent':absent_total,'attendance_pct':attendance_pct,
+             'threshold':threshold,'note':note,'rows':len(session_rows)}
     return render_template('attendance_record.html', session_rows=session_rows, session_roles=session_roles, period=period, class_name=cls, report_rows=report_rows,
                            semesters=sem_list, semester_id=(sem or {}).get('id'), absence=absence,
                            date_from=report_from, date_to=report_to, erp_classes=erp_classes,
-                           summary={'total':total,'present':present,'absent':absent,'note':note},
+                           summary=summary,
                            batches=batches, batch_start_year=by, selected_sem_no=(int(sem_no_raw) if str(sem_no_raw or '').isdigit() else None))
 
 @app.route('/download_csv', methods=['GET'])
