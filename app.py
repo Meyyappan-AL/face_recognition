@@ -4053,9 +4053,12 @@ def attendance_record():
     else:
         sem_list=[_semester_json(x,on_date=today_s) for x in _semester_rows()]
     batches=[{'batch_start_year':b,'label':batch_label(b)} for b in BATCH_START_YEARS]
+    erp_classes=get_classes()
+    if role!='admin' and not bool(session.get('is_hod')) and bool(session.get('is_advisor')) and session.get('advisor_class'):
+        erp_classes=[session.get('advisor_class')]
     return render_template('attendance_record.html', session_rows=session_rows, session_roles=session_roles, period=period, class_name=cls, report_rows=report_rows,
                            semesters=sem_list, semester_id=(sem or {}).get('id'), absence=absence,
-                           date_from=report_from, date_to=report_to, erp_classes=get_classes(),
+                           date_from=report_from, date_to=report_to, erp_classes=erp_classes,
                            summary={'total':total,'present':present,'absent':absent,'note':note},
                            batches=batches, batch_start_year=by, selected_sem_no=(int(sem_no_raw) if str(sem_no_raw or '').isdigit() else None))
 
@@ -7199,7 +7202,10 @@ def reports_page():
         sem_opts=[_semester_json(s,on_date=today) for s in rows]
         cur=_current_semester(); current_semester_id=cur.get('id') if cur else (sem_opts[0]['id'] if sem_opts else None)
     batches=[{'batch_start_year':b,'label':batch_label(b)} for b in BATCH_START_YEARS]
-    return render_template('reports.html', user=_current_user(), classes=get_classes(), semesters=sem_opts, current_semester_id=current_semester_id,
+    classes=get_classes()
+    if role!='admin' and not bool(session.get('is_hod')) and bool(session.get('is_advisor')) and session.get('advisor_class'):
+        classes=[session.get('advisor_class')]
+    return render_template('reports.html', user=_current_user(), classes=classes, semesters=sem_opts, current_semester_id=current_semester_id,
                            batches=batches, batch_start_year=by, current_sem_no=current_sem_no, selected_sem_no=(int(sem_no_raw) if str(sem_no_raw or '').isdigit() else current_sem_no))
 
 

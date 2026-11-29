@@ -170,8 +170,7 @@ document.addEventListener('DOMContentLoaded', () => {
         warn.innerHTML=`<strong>Attendance warning:</strong> your overall attendance is <strong>${pct}%</strong>, below the required <strong>${threshold}%</strong>. Meet your class advisor and review the goal calculator.`;
       } else warn.classList.add('d-none');
     }
-    const exp=$('exportCsvBtn');
-    if(exp && d.export_url) exp.href=d.export_url;
+
     renderToday(d.today_classes||[], d.next_class||null);
     renderHeatmap(d.grid||[]);
     renderSubjects(d.subjects||[]);
