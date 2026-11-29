@@ -7682,7 +7682,13 @@ def api_analytics_insights():
         if absence=='period_wise': return it['status_key']=='absent'
         if absence=='none': return day_key not in absent_days
         return True
-    filtered=[it for it in items if keep(it)]
+    # baseline: scoped/date/sem rows before absence/entity filters
+    baseline_rows=list(items)
+    baseline=_analytics_blank()
+    for it in baseline_rows: _analytics_add(baseline,it)
+    baseline_totals=_analytics_finalize(baseline)
+    base_filtered=[it for it in items if keep(it)]
+    filtered=list(base_filtered)
     if student_id:
         try: sidf=int(student_id); filtered=[it for it in filtered if int(it.get('student_id') or 0)==sidf]
         except Exception: pass
@@ -7781,7 +7787,6 @@ def api_analytics_insights():
             semester=_semester_json(sem2,batch_start_year=by,on_date=_today_ist_str()) if sem2 else {'id':None,'label':sem_display_label(by,cur_no,fallback=f'Sem {cur_no}'),'start':dfrom or '','end':dto or '','is_current':0}
         else:
             semester={'id':None,'label':'Custom range','start':dfrom or '','end':dto or '','is_current':0}
-    baseline_totals=dict(totals)
     filter_note='Baseline KPIs shown; comparison/table rows reflect active filters.' if (absence!='any' or student_id or staff_code_f or subject_f or period_f) else ''
     scope_note='Admin/HOD view covers all matching sessions.' if is_admin_scope else ('Class advisor view covers own class, including timetable-assigned subjects/staffs.' if is_advisor else 'Staff view covers only sessions handled/submitted by you.')
     return jsonify({'ok':True,'students':students,'defaulters':defaulters,'threshold':threshold,'semester':semester,
