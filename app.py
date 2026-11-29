@@ -6043,7 +6043,12 @@ def api_student_dashboard():
         subjects.append(stat)
     subjects.sort(key=lambda x:(x['percentage'],x['subject']))
     grid_asc=sorted(grid,key=lambda x:x['date'])
+    tt_sched=(tt.get('schedule') or {}) if isinstance(tt,dict) else {}
+    def _sched_for_day(day_name):
+        short={'Monday':'MON','Tuesday':'TUE','Wednesday':'WED','Thursday':'THU','Friday':'FRI','Saturday':'SAT','Sunday':'SUN'}.get(day_name, day_name[:3].upper())
+        return tt_sched.get(day_name) or tt_sched.get(short) or tt_sched.get(day_name.upper()) or []
     today_classes=[]
+    today_name=today.strftime('%A')
     for g in grid_asc:
         if g['date']!=today.isoformat(): continue
         for p in range(1,8):
@@ -6051,6 +6056,14 @@ def api_student_dashboard():
             if item.get('scheduled'):
                 today_classes.append({'period':p,'subject':item.get('subject_display') or item.get('subject') or f'P{p}',
                                       'status':item.get('status') or '', 'slot':item.get('slot') or ''})
+        break
+    if not today_classes:
+        for cell in _sched_for_day(today_name):
+            try: p=int(cell.get('period') or 0)
+            except Exception: p=0
+            if 1<=p<=7:
+                today_classes.append({'period':p,'subject':cell.get('display') or cell.get('subject') or f'P{p}','status':'','slot':''})
+        today_classes.sort(key=lambda x:x['period'])
     next_class=None
     for g in grid_asc:
         if g['date']<=today.isoformat() or not g.get('scheduled_periods'): continue
@@ -6063,6 +6076,18 @@ def api_student_dashboard():
         if periods:
             next_class={'date':g['date'],'day':g.get('day') or '','periods':periods}
             break
+    if not next_class:
+        for i in range(1,15):
+            d2=today+datetime.timedelta(days=i); dn=d2.strftime('%A')
+            cells=_sched_for_day(dn)
+            periods=[]
+            for cell in cells:
+                try: p=int(cell.get('period') or 0)
+                except Exception: p=0
+                if 1<=p<=7: periods.append({'period':p,'subject':cell.get('display') or cell.get('subject') or f'P{p}','slot':''})
+            periods.sort(key=lambda x:x['period'])
+            if periods:
+                next_class={'date':d2.isoformat(),'day':dn[:3].upper(),'periods':periods}; break
     attendance_quote = 'Stay consistent and keep attending every scheduled period.'
     if total_marked<=0: attendance_quote='Attendance data will appear once periods are marked.'
     elif pct>=95: attendance_quote='Excellent consistency. Keep this momentum going.'

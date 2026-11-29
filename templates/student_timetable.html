@@ -9,7 +9,7 @@
     </div>
     <div class="d-flex gap-2 flex-wrap">
       <select id="semSelect" class="form-select form-select-sm" style="width:auto"></select>
-      <select id="verSelect" class="form-select form-select-sm" style="width:auto"><option value="">Current version</option></select>
+      <select id="verSelect" class="form-select form-select-sm" style="width:auto"></select>
       <a href="/student_dashboard" class="btn btn-outline-secondary btn-sm">Back to Dashboard</a>
     </div>
   </div>
@@ -33,20 +33,23 @@ document.addEventListener('DOMContentLoaded', async ()=>{
   let semesters=[], selectedSem=null;
   function msg(t,c='text-muted'){ const e=$('ttMsg'); e.className='small mb-2 '+c; e.textContent=t; }
   async function loadVersions(semId){
-    const vSel=$('verSelect'); vSel.innerHTML='<option value="">Current version</option>';
+    function fmtVerDate(v){ const raw=v.published_at||v.created_at||''; const m=String(raw).match(/^(\d{4})-(\d{2})-(\d{2})/); return m?`${m[3]}/${m[2]}/${m[1]}`:(raw?String(raw).slice(0,10):''); }
+    const vSel=$('verSelect'); vSel.innerHTML='';
     const sem=semesters.find(s=>String(s.id)===String(semId))||{};
-    const cls='{{ (student_info.class or '')|e }}'; if(!cls) return;
+    const cls='{{ (student_info.class or '')|e }}'; if(!cls){ vSel.innerHTML='<option value="">Current version</option>'; return; }
     const params=new URLSearchParams({class_name:cls});
     if(sem.sem_no!=null) params.set('sem_no',sem.sem_no);
     if(sem.batch_start_year!=null) params.set('batch_start_year',sem.batch_start_year);
     try{
       const r=await fetch('/api/timetable/versions?'+params.toString(),{credentials:'same-origin'});
       const d=await r.json().catch(()=>({}));
-      (d.versions||[]).forEach(v=>{
-        const o=document.createElement('option'); o.value=v.id; o.textContent=`v${v.version_no}${v.is_active?' (active)':''}${v.published_at?' - '+v.published_at:''}`; vSel.appendChild(o);
-      });
-    }catch(e){}
+      const vers=d.versions||[];
+      if(!vers.length){ vSel.innerHTML='<option value="">Current version</option>'; return; }
+      vers.forEach(v=>{ const o=document.createElement('option'); o.value=v.id; const dt=fmtVerDate(v); o.textContent=`v${v.version_no}${v.is_active?' (current)':''}${dt?' - '+dt:''}`; vSel.appendChild(o); });
+      const cur=vers.find(v=>v.is_active)||vers[vers.length-1]; if(cur) vSel.value=String(cur.id);
+    }catch(e){ vSel.innerHTML='<option value="">Current version</option>'; }
   }
+
   async function load(){
     msg('Loading...');
     const sem=semesters.find(s=>String(s.id)===String($('semSelect').value))||{};
@@ -63,7 +66,8 @@ document.addEventListener('DOMContentLoaded', async ()=>{
       $('ttMeta').textContent=(tt.class_name||'Class') + (tt.advisor?.name? ' | Advisor: '+tt.advisor.name : '') + (sem.label? ' | '+sem.label : '');
       const body=$('ttBody');
       body.innerHTML=days.map(day=>{
-        const list=sched[day]||[]; const byP={}; list.forEach(c=>{byP[String(c.period)]=c;});
+        const short={Monday:'MON',Tuesday:'TUE',Wednesday:'WED',Thursday:'THU',Friday:'FRI',Saturday:'SAT'}[day]||day.slice(0,3).toUpperCase();
+        const list=sched[day]||sched[short]||sched[day.toUpperCase()]||[]; const byP={}; list.forEach(c=>{byP[String(c.period)]=c;});
         const cells=[1,2,3,4,5,6,7].map(p=>{ const c=byP[String(p)]; if(!c) return '<td class="text-muted small">-</td>'; const sub=esc(c.display||c.subject||'-'); const st=esc((c.staff||[]).join(', ')); return `<td><div class="fw-semibold small">${sub}</div><div class="text-muted" style="font-size:.72rem">${st||''}</div></td>`; }).join('');
         return `<tr><td class="fw-semibold">${day}</td>${cells}</tr>`;
       }).join('');

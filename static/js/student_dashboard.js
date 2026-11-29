@@ -40,7 +40,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   async function loadTTVersions(semId, cls){
     const vSel=$('ttVerSelect'); if(!vSel) return;
-    vSel.innerHTML='<option value="">Current version</option>';
+    vSel.innerHTML='';
     const sem=(window.__sdSemesters||[]).find(x=>String(x.id)===String(semId))||{};
     if(!cls) return;
     const params=new URLSearchParams({class_name:cls});
@@ -49,9 +49,10 @@ document.addEventListener('DOMContentLoaded', () => {
     try{
       const r=await fetch('/api/timetable/versions?'+params.toString(),{credentials:'same-origin'});
       const d=await r.json().catch(()=>({}));
-      (d.versions||[]).forEach(v=>{
-        const o=document.createElement('option'); o.value=v.id; o.textContent=`v${v.version_no}${v.is_active?' (active)':''}`; vSel.appendChild(o);
-      });
+      const vers=d.versions||[];
+      if(!vers.length){ vSel.innerHTML='<option value="">Current version</option>'; return; }
+      vers.forEach(v=>{ const raw=v.published_at||v.created_at||''; const m=String(raw).match(/^(\d{4})-(\d{2})-(\d{2})/); const dt=m?`${m[3]}/${m[2]}/${m[1]}`:(raw?String(raw).slice(0,10):''); const o=document.createElement('option'); o.value=v.id; o.textContent=`v${v.version_no}${v.is_active?' (current)':''}${dt?' - '+dt:''}`; vSel.appendChild(o); });
+      const cur=vers.find(v=>v.is_active)||vers[vers.length-1]; if(cur) vSel.value=String(cur.id);
     }catch(e){}
   }
   async function renderTimetableBySelection(){
@@ -79,8 +80,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const hasTT = Object.keys(sched).length>0;
     body.innerHTML = hasTT ? days.map(dk=>{
       let tds=`<th class="date-col">${esc(dk.slice(0,3))}</th>`;
+      const short={Monday:'MON',Tuesday:'TUE',Wednesday:'WED',Thursday:'THU',Friday:'FRI',Saturday:'SAT'}[dk]||dk.slice(0,3).toUpperCase();
+      const cells=sched[dk]||sched[short]||sched[dk.toUpperCase()]||[];
       for(let p=1;p<=7;p++){
-        const cell=(sched[dk]||[]).find(x=>String(x.period)===String(p))||{};
+        const cell=cells.find(x=>String(x.period)===String(p))||{};
         const sl=slotMap[String(p)]||{};
         const label=cell.display||cell.subject||'—';
         tds+=`<td title="${esc((sl.start||'')+'-'+(sl.end||''))} ${esc((cell.staff||[]).join(', '))}"><div style="font-size:.68rem;line-height:1.1">${esc(label)}</div></td>`;
@@ -123,12 +126,12 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderToday(todayClasses,nextClass){
     const t=$('todayClasses'), n=$('nextClass');
     if(t){
-      t.innerHTML=todayClasses.length?todayClasses.map(x=>`<div class="d-flex justify-content-between gap-2 border-bottom py-1"><span>P${esc(x.period)} ${esc(x.subject)}</span><span class="badge bg-light text-dark border">${esc(x.status||'-')}</span></div>`).join(''):'<span class="text-muted">No classes listed for today.</span>';
+      t.innerHTML=todayClasses.length?todayClasses.map(x=>`<div class="d-flex justify-content-between gap-2 border-bottom py-1"><span>P${esc(x.period)} ${esc(x.subject)}</span><span class="badge bg-light text-dark border">${esc(x.status||'Scheduled')}</span></div>`).join(''):'<span class="text-muted">No classes scheduled for today.</span>';
     }
     if(n){
       if(!nextClass){ n.innerHTML='<span class="text-muted">No upcoming class day found.</span>'; return; }
       n.innerHTML=`<div class="fw-semibold mb-1">${esc(fmtDate(nextClass.date))} (${esc(nextClass.day||'')})</div>`+
-        nextClass.periods.map(x=>`<div class="d-flex justify-content-between gap-2 border-bottom py-1"><span>P${esc(x.period)} ${esc(x.subject)}</span><span class="text-muted">${esc(x.slot||'')}</span></div>`).join('');
+        (nextClass.periods||[]).map(x=>`<div class="d-flex justify-content-between gap-2 border-bottom py-1"><span>P${esc(x.period)} ${esc(x.subject)}</span><span class="text-muted">${esc(x.slot||'')}</span></div>`).join('');
     }
   }
 
