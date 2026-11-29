@@ -230,23 +230,6 @@ document.addEventListener('DOMContentLoaded', () => {
       body.querySelectorAll('[data-log]').forEach(btn=>btn.addEventListener('click', ()=>openLog(btn.getAttribute('data-log'))));
     }
 
-    // timetable
-    const tt=d.timetable||{}; const sched=tt.schedule||{}; const days=['MON','TUE','WED','THU','FRI','SAT'];
-    const slots=tt.slots||[]; const slotMap={}; slots.forEach(s=>slotMap[String(s.period)]=s);
-    if($('ttMeta')) $('ttMeta').textContent=(tt.class_name||'')+(tt.advisor&&tt.advisor.initials?(' | Advisor: '+tt.advisor.initials):'');
-    if($('ttBody')){
-      const hasTT = days.some(dk=>(sched[dk]||[]).length);
-      $('ttBody').innerHTML = hasTT ? days.map(dk=>{
-        let tds=`<th class="date-col">${dk}</th>`;
-        for(let p=1;p<=7;p++){
-          const cell=(sched[dk]||[]).find(x=>String(x.period)===String(p))||{};
-          const sl=slotMap[String(p)]||{};
-          const label=cell.display||cell.subject||'—';
-          tds+=`<td title="${esc((sl.start||'')+'-'+(sl.end||''))} ${esc((cell.staff||[]).join(', '))}"><div style="font-size:.68rem;line-height:1.1">${esc(label)}</div></td>`;
-        }
-        return `<tr>${tds}</tr>`;
-      }).join('') : '<tr><td colspan="8" class="small text-muted">Timetable not configured for this class.</td></tr>';
-    }
 
     // audit
     const audit=d.absent_audit||[]; const a=$('auditList');
