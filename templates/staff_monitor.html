@@ -26,12 +26,14 @@
           <div id="staffAlertsList" class="small"><div class="text-muted">Loading...</div></div>
         </div>
 
+        {% if user and (user.is_hod or user.is_advisor or session.get('role') == 'admin') %}
         <div class="card p-3 shadow-sm glass-card mb-3">
           <h5>OD / Permissions</h5>
           <p class="small text-muted mb-1">Period OD: handling/consent staff can assign OD for handled periods directly in Take Attendance. Day OD: Advisor approves then HOD approves (proof optional). Auto-reject at last OD date 18:00 IST if not fully approved; HOD may cancel approved OD until OD is over.</p>
           <a class="btn btn-outline-primary btn-sm w-100 mb-2" href="/od">Open OD Review / History</a>
           <a class="btn btn-outline-secondary btn-sm w-100" href="/reports">Defaulters &amp; Analytics</a>
         </div>
+        {% endif %}
 
         <div class="card p-3 shadow-sm glass-card">
           <h5>Quick Notes</h5>
