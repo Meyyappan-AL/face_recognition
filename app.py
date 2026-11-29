@@ -128,7 +128,8 @@ def rep_badge(value):
 app.jinja_env.globals['rep_badge'] = rep_badge
 
 UNMARKED_STATUS = '-'
-ATTENDANCE_STATUSES = ('Present','Absent','OD','Late','N','Medical Leave',UNMARKED_STATUS)
+NOT_MARKED_STATUS = 'Not Marked'
+ATTENDANCE_STATUSES = ('Present','Absent','OD','Late','N','Medical Leave',UNMARKED_STATUS,NOT_MARKED_STATUS)
 ATTENDANCE_COUNTED_STATUSES = ('Present','Absent','OD','Late','N','Medical Leave')
 ATTENDANCE_CREDITED_STATUSES = ('Present','Late','OD','Medical Leave')
 ATTENDANCE_ABSENCE_STATUSES = ('Absent','N')
@@ -139,7 +140,8 @@ ATTENDANCE_STATUS_ALIASES = {
     'L':'Late','LATE':'Late',
     'N':'N',
     'ML':'Medical Leave','MEDICAL':'Medical Leave','MEDICAL LEAVE':'Medical Leave',
-    '-':UNMARKED_STATUS,'UNMARKED':UNMARKED_STATUS,'NOT MARKED':UNMARKED_STATUS,'NOTMARKED':UNMARKED_STATUS,
+    '-':UNMARKED_STATUS,'UNMARKED':UNMARKED_STATUS,
+    'NOT MARKED':NOT_MARKED_STATUS,'NOTMARKED':NOT_MARKED_STATUS,
 }
 ATTENDANCE_COUNTED_SQL = "('present','absent','od','late','n','medical leave')"
 ATTENDANCE_CREDITED_SQL = "('present','od','late','medical leave')"
@@ -194,8 +196,29 @@ def default_batch_sem_dates(batch_start_year, sem_no):
         end=datetime.date(academic_year+1,4,20)
     return start.isoformat(), end.isoformat()
 
+def sem_odd_even(sem_no):
+    try: return 'Odd' if int(sem_no)%2==1 else 'Even'
+    except Exception: return ''
+
+def sem_academic_year(batch_start_year, sem_no):
+    try:
+        by=int(batch_start_year); sn=int(sem_no)
+        ay_start=by + ((sn-1)//2)
+        return f"{ay_start}-{ay_start+1}"
+    except Exception:
+        return ''
+
+def sem_display_label(batch_start_year, sem_no, fallback=None):
+    try:
+        by=int(batch_start_year); sn=int(sem_no)
+        oe=sem_odd_even(sn); ay=sem_academic_year(by,sn)
+        if oe and ay: return f"Sem {sn} - {oe} SEM {ay}"
+    except Exception:
+        pass
+    return fallback or (f"Sem {sem_no}" if sem_no not in (None,'') else 'Semester')
+
 def batch_sem_label(batch_start_year, sem_no):
-    return f"{batch_label(batch_start_year)} Sem {int(sem_no)}"
+    return sem_display_label(batch_start_year, sem_no, fallback=f"{batch_label(batch_start_year)} Sem {int(sem_no)}")
 
 def cohort_key_for(batch_start_year, section):
     sec=_norm(section).upper() or 'A'
@@ -3898,8 +3921,11 @@ def _report_date_range(period, date_from='', date_to=''):
     if not dfrom and not dto: return _report_period_bounds(period)
     return dfrom,dto
 
+def _is_admin_scope():
+    return session.get('role')=='admin' or bool(session.get('is_hod'))
+
 def _staff_scope_where():
-    if session.get('role')=='admin': return '', []
+    if _is_admin_scope(): return '', []
     code=(session.get('staff_code') or session.get('username') or '').strip()
     name=(session.get('display_name') or '').strip()
     return "(upper(COALESCE(s.staff_code,''))=upper(?) OR upper(COALESCE(s.staff_name,''))=upper(?))", [code, name]
@@ -4003,7 +4029,7 @@ def attendance_record():
                             'present':pcount,'absent':acount,'total':tcount,'pct':pct,
                             'first_in_fmt':'','last_out_fmt':'','duration':'','roll':reg or '','section':'','manual':f'{pcount} credited, {acount} absent, {pct}%'} )
     note='Period-session manual attendance (submitted sessions). Unmarked "-" rows are excluded; N counts as absent. Changes/overrides update attendance entries and are reflected in reports/student log. Missing exit never marks absent.'
-    if session.get('role')!='admin': note+=' Staff view covers only sessions handled/submitted by you.'
+    if not _is_admin_scope(): note+=' Staff view covers only sessions handled/submitted by you.'
     role=session.get('role') or 'staff'
     by=None
     if by_raw not in (None,''):
@@ -4281,10 +4307,41 @@ def _student_training_count(sid):
     if not os.path.isdir(folder): return 0
     return len([f for f in os.listdir(folder) if f.lower().endswith(('.jpg','.jpeg','.png','.webp'))])
 
+def _staff_assigned_classes_for_date(date_str=None):
+    date_str=(date_str or _today_ist_str()).strip()
+    classes=get_classes()
+    allowed=[]
+    for cls in classes:
+        for p in range(1,8):
+            ok,_=can_mark_period(cls,date_str,p)
+            if ok:
+                allowed.append(cls); break
+    return sorted(set(allowed))
+
+@app.route('/api/attendance/allowed')
+@staff_required
+def api_attendance_allowed():
+    date_str=(request.args.get('date') or _today_ist_str()).strip()
+    cls=(request.args.get('class') or request.args.get('class_name') or '').strip()
+    classes=_staff_assigned_classes_for_date(date_str) if not _is_admin_or_hod() else sorted(get_classes())
+    if session.get('is_advisor') and session.get('advisor_class') and not _is_admin_or_hod():
+        ac=session.get('advisor_class')
+        if ac in get_classes(): classes=sorted(set(classes+[ac]))
+    periods=[]
+    if cls:
+        for p in range(1,8):
+            ok,reason=can_mark_period(cls,date_str,p)
+            if ok: periods.append({'period':p,'reason':reason})
+    return jsonify({'ok':True,'date':date_str,'class':cls,'classes':classes,'periods':periods})
+
 @app.route('/take_attendance')
 @staff_required
 def take_attendance_page():
-    return render_template('take_attendance.html', user=_current_user(), classes=get_classes(), today=_today_ist_str())
+    classes=get_classes() if _is_admin_or_hod() else _staff_assigned_classes_for_date(_today_ist_str())
+    if session.get('is_advisor') and session.get('advisor_class') and not _is_admin_or_hod():
+        ac=session.get('advisor_class')
+        if ac in get_classes() and ac not in classes: classes=sorted(set(classes+[ac]))
+    return render_template('take_attendance.html', user=_current_user(), classes=classes, today=_today_ist_str())
 
 @app.route('/profile')
 @login_required
@@ -4850,6 +4907,21 @@ def _now_ist():
 def _is_admin_or_hod():
     return session.get('role') == 'admin' or bool(session.get('is_hod'))
 
+def _is_hod_or_advisor():
+    return bool(session.get('is_hod')) or bool(session.get('is_advisor'))
+
+def _od_medical_allowed():
+    role=(session.get('role') or '').lower()
+    if role=='student': return True
+    if role=='admin' or session.get('is_hod') or session.get('is_advisor'): return True
+    return False
+
+def _require_od_medical_access(api=False):
+    if _od_medical_allowed(): return None
+    if api: return jsonify({'ok':False,'error':'OD/Medical access is restricted to HOD and Class Advisors.'}), 403
+    flash('OD/Medical access is restricted to HOD and Class Advisors.','danger')
+    return redirect('/staff_monitor')
+
 @app.context_processor
 def inject_erp_context():
     sem = _semester_info()
@@ -5127,10 +5199,14 @@ def _semester_json(s, batch_start_year=None, on_date=None):
         status='current' if sn_i==int(cur) else ('upcoming' if sn_i>int(cur) else 'completed')
     elif int(s.get('is_current') or 0)==1:
         status='current'
-    return {'id':s.get('id'),'label':s.get('label'),'start_date':s.get('start_date') or '',
-            'end_date':s.get('end_date') or '','is_current':int(s.get('is_current') or 0),
+    raw_label=s.get('label')
+    display=sem_display_label(by,sn,fallback=raw_label) if by is not None and sn is not None else (raw_label or (f'Sem {sn}' if sn else 'Semester'))
+    return {'id':s.get('id'),'label':display,'raw_label':raw_label,'start_date':s.get('start_date') or '',
+            'end_date':s.get('end_date') or '','is_current':1 if status=='current' else int(s.get('is_current') or 0),
             'batch_start_year':by,'sem_no':sn,'is_auto':int(s.get('is_auto') or 0) if s.get('is_auto') is not None else None,
-            'batch_label':batch_label(by) if by is not None else '','status':status}
+            'batch_label':batch_label(by) if by is not None else '','status':status,
+            'academic_year':sem_academic_year(by,sn) if by is not None and sn is not None else '',
+            'odd_even':sem_odd_even(sn) if sn is not None else ''}
 
 def _semester_display_window(s, class_name=None):
     d1,d2=_semester_window(s, class_name)
@@ -5649,10 +5725,21 @@ def api_student_dashboard():
             sem=_batch_semester_row(by, cur_no)
         else:
             sem=_current_semester()
+    sem_full_start=sem_full_end=None
     if sem:
+        sem_full_start=_parse_iso_date(sem.get('start_date')); sem_full_end=_parse_iso_date(sem.get('end_date'))
         d1,d2=_semester_window(sem, class_name, today)
-        sem_meta={'id':sem.get('id'),'label':sem.get('label') or 'Semester','from':d1.isoformat(),'to':d2.isoformat(),
-                  'is_current':int(sem.get('is_current') or 0),'sem_no':sem.get('sem_no'),'batch_start_year':sem.get('batch_start_year')}
+        # batch-sem current should be start..today
+        by=sem.get('batch_start_year'); sn=sem.get('sem_no')
+        if by is not None and sn is not None:
+            try:
+                cur_no=current_sem_for_batch(int(by), on_date=today.isoformat())
+                if int(sn)==int(cur_no):
+                    d2=min(today, sem_full_end) if sem_full_end else today
+                    if sem_full_start: d1=sem_full_start
+            except Exception: pass
+        sem_meta=_semester_json(sem, batch_start_year=sem.get('batch_start_year'), on_date=today.isoformat()) or {}
+        sem_meta.update({'from':d1.isoformat(),'to':d2.isoformat()})
     else:
         d1=_parse_iso_date(qfrom); d2=_parse_iso_date(qto)
         conn0=_db(); c0=conn0.cursor()
@@ -5666,9 +5753,10 @@ def api_student_dashboard():
         conn0.close()
         if not d2: d2=today
         if not d1: d1=d2-datetime.timedelta(days=180)
-        sem_meta={'id':None,'label':(get_setting('semester_label','') or '').strip() or 'Custom range','from':d1.isoformat(),'to':d2.isoformat(),'is_current':0}
+        sem_meta={'id':None,'label':'Custom range','from':d1.isoformat(),'to':d2.isoformat(),'is_current':0,'status':'custom'}
     if d1>d2: d1,d2=d2,d1
     if (d2-d1).days>366: d1=d2-datetime.timedelta(days=366)
+    if d2>today: d2=today
     sem_meta['from']=d1.isoformat(); sem_meta['to']=d2.isoformat()
     conn=_db(); c=conn.cursor()
     rows=[]
@@ -5755,27 +5843,30 @@ def api_student_dashboard():
                 if _is_attendance_absence(c2.get('status')): absent_items.append({'date':ds,'period':p,'subject':c2.get('subject_display') or '', 'status':c2.get('status'),'marked_by':c2.get('marked_by') or '','source':c2.get('source') or '','default_absent':(c2.get('source')=='auto_absent')})
             elif cel:
                 due=_unmarked_placeholder_due(ds,now_ist)
-                stt=UNMARKED_STATUS if due else 'Not Marked'
+                stt=UNMARKED_STATUS if due else NOT_MARKED_STATUS
                 item={'date':ds,'period':p,'status':stt,'scheduled':True,'class_name':class_name,
                       'subject':cel.get('subject') or '','subject_display':cel.get('display') or cel.get('subject') or f'P{p}',
                       'source':'auto_absent' if due else None,'session_source':'','marked_by':'','updated_at':'','submitted_at':'',
                       'confidence':None,'confidence_label':'',
                       'slot':f"{cel.get('start') or ''}-{cel.get('end') or ''}".strip('-'),
-                      'method_label':('Unmarked period (no explicit mark)' if due else 'Not yet due'),
-                      'unmarked':due,'scheduled':True}
+                      'method_label':('Unmarked period (no explicit mark)' if due else 'Future / not yet due'),
+                      'unmarked':bool(due),'not_marked_future':(not due),'scheduled':True}
                 obj['periods'][str(p)]=item; obj['scheduled_periods']+=1
             else:
                 obj['periods'][str(p)]={'date':ds,'period':p,'status':'NA','scheduled':False,'class_name':class_name}
         if obj['scheduled_periods']: grid.append(obj)
     grid.sort(key=lambda x:x['date'], reverse=True)
-    present_p2=late_p2=od_p2=medical_p2=absent_p2=n_p2=auto_absent_p2=unmarked_p2=not_marked_p2=0; scheduled_periods=0
+    present_p2=late_p2=od_p2=medical_p2=absent_p2=n_p2=auto_absent_p2=unmarked_p2=not_marked_future_p2=0; scheduled_periods=0
     subject_stats={}
+    period_detail=[]; day_detail=[]
     for g in grid:
+        day_present=False; day_absent=False; day_unmarked=False; day_credited=0; day_counted=0
         for p in range(1,8):
             c2=g['periods'].get(str(p)) or {}
             if not c2.get('scheduled'): continue
             scheduled_periods+=1
             stt=_normalize_attendance_status(c2.get('status'))
+            is_future=bool(c2.get('not_marked_future')) or stt==NOT_MARKED_STATUS
             if stt=='Present': present_p2+=1
             elif stt=='Late': late_p2+=1
             elif stt=='OD': od_p2+=1
@@ -5783,19 +5874,28 @@ def api_student_dashboard():
             elif stt=='N': n_p2+=1; absent_p2+=1
             elif stt=='Absent': absent_p2+=1
             elif stt==UNMARKED_STATUS:
-                unmarked_p2+=1; not_marked_p2+=1
+                unmarked_p2+=1
                 if c2.get('source')=='auto_absent': auto_absent_p2+=1
-            elif stt=='Not Marked': not_marked_p2+=1
+            elif is_future:
+                not_marked_future_p2+=1
             if _is_attendance_counted(stt):
+                day_counted+=1
                 subject=(c2.get('subject_display') or c2.get('subject') or 'Unspecified').strip()
                 stat=subject_stats.setdefault(subject,{'subject':subject,'total':0,'credited':0,'present':0,'late':0,'od':0,'medical':0,'absent':0})
                 stat['total']+=1
-                if _is_attendance_credited(stt): stat['credited']+=1
+                if _is_attendance_credited(stt): stat['credited']+=1; day_credited+=1; day_present=True
                 if stt=='Present': stat['present']+=1
                 elif stt=='Late': stat['late']+=1
                 elif stt=='OD': stat['od']+=1
                 elif stt=='Medical Leave': stat['medical']+=1
-                elif stt in ('Absent','N'): stat['absent']+=1
+                elif stt in ('Absent','N'): stat['absent']+=1; day_absent=True
+            elif stt==UNMARKED_STATUS: day_unmarked=True
+            period_detail.append({'date':g.get('date'),'period':p,'subject':c2.get('subject_display') or c2.get('subject') or '', 'staff':c2.get('marked_by') or '', 'status':('Future' if is_future else stt)})
+        day_status='No Schedule'
+        if day_counted>0 and day_credited>0: day_status='Present'
+        elif day_counted>0: day_status='Absent'
+        elif day_unmarked: day_status='Unmarked'
+        day_detail.append({'date':g.get('date'),'period':'All','subject':'-','staff':'-','status':day_status,'credited':day_credited,'counted':day_counted})
     working_days=sum(1 for g in grid if any(_is_attendance_counted((g['periods'].get(str(p)) or {}).get('status')) for p in range(1,8)))
     days_present_n=len(days_present); days_absent=max(0, working_days-days_present_n)
     total_marked=present_p2+late_p2+od_p2+medical_p2+absent_p2; attended=present_p2+late_p2+od_p2+medical_p2
@@ -5833,14 +5933,21 @@ def api_student_dashboard():
         if periods:
             next_class={'date':g['date'],'day':g.get('day') or '','periods':periods}
             break
-    overview={'semester_id':sem_meta['id'],'semester_label':sem_meta['label'],'semester_name':sem_meta['label'],
-              'is_current':sem_meta['is_current'],'from':sem_meta['from'],'to':sem_meta['to'],
-              'working_days':working_days,'days_present':days_present_n,'days_absent':days_absent,
-              'scheduled_periods':scheduled_periods,'total_periods_marked':total_marked,'not_marked_periods':not_marked_p2,
+    attendance_quote = 'Stay consistent and keep attending every scheduled period.'
+    if total_marked<=0: attendance_quote='Attendance data will appear once periods are marked.'
+    elif pct>=95: attendance_quote='Excellent consistency. Keep this momentum going.'
+    elif pct>=threshold: attendance_quote='You are on track. Protect your buffer by attending regularly.'
+    elif pct>=max(0,threshold-10): attendance_quote='Close to the target. A few consistent days can lift you above the threshold.'
+    else: attendance_quote='Attendance needs attention. Prioritize upcoming classes and consult your advisor.'
+    overview={'semester_id':sem_meta.get('id'),'semester_label':sem_meta.get('label') or 'Semester','semester_name':sem_meta.get('label') or 'Semester',
+              'is_current':int(sem_meta.get('is_current') or 0),'from':sem_meta.get('from'),'to':sem_meta.get('to'),
+              'working_days':working_days,'working_days_till_date':working_days,'days_present':days_present_n,'days_absent':days_absent,
+              'scheduled_periods':scheduled_periods,'total_periods_marked':total_marked,'not_marked_periods':unmarked_p2+not_marked_future_p2,
+              'not_marked_future_periods':not_marked_future_p2,
                'present_periods':present_p2,'late_periods':late_p2,'od_periods':od_p2,'medical_periods':medical_p2,
                'absent_periods':absent_p2,'n_periods':n_p2,'unmarked_periods':unmarked_p2,
                'auto_absent_periods':auto_absent_p2,'attendance_percentage':pct,
-               'threshold':threshold,'can_miss':can_miss}
+               'threshold':threshold,'can_miss':can_miss,'quote':attendance_quote}
     cal_up=[it for it in _calendar_items(class_name, today.isoformat(), (today+datetime.timedelta(days=60)).isoformat())][:20]
     try:
         tt=tt or {}
@@ -5862,13 +5969,16 @@ def api_student_dashboard():
         sm=_semester_by_id(sem_meta['id'])
         if sm and sm.get('sem_no') is not None: export_qs['sem_no']=sm.get('sem_no')
         if sm and sm.get('batch_start_year') is not None: export_qs['batch_start_year']=sm.get('batch_start_year')
+    details={'days':day_detail,'hours':period_detail,
+             'od_ml':[x for x in period_detail if x.get('status') in ('OD','Medical Leave','Late')],
+             'overall':period_detail}
     return jsonify({'ok':True,'student':st,'overview':overview,'semester':sem_meta,'semesters':sem_list,
                     'grid':grid,'absent_audit':absent_items[:500],'calendar_upcoming':cal_up,'timetable':timetable,'periods':list(range(1,8)),
                     'subjects':subjects,'today_classes':today_classes,'next_class':next_class,
-                    'today_ist':today.isoformat(),
+                    'today_ist':today.isoformat(),'details':details,
                     'advisor_contact':_advisor_contact_for_class(class_name),
                     'export_url':'/student/export_csv?'+urlencode(export_qs),
-                     'note':'Working days and percentages exclude unmarked "-" periods. N counts as an absence. Medical Leave is credited like Present/Late/OD. Future periods stay Not Marked.'})
+                     'note':'Working days and percentages exclude unmarked "-" periods. N counts as an absence. Medical Leave is credited like Present/Late/OD. Future periods are not shown.'})
 
 @app.route('/student/export_csv')
 @student_required
@@ -6054,6 +6164,8 @@ def _revert_cancelled_od(conn, req):
 @app.route('/od')
 @login_required
 def od_page():
+    guard=_require_od_medical_access(api=False)
+    if guard: return guard
     _expire_od_requests_if_needed()
     role=session.get('role'); student=_resolve_student_for_user() if role=='student' else None
     return render_template('od.html', user=_current_user(), student=student, classes=get_classes(), today=_today_ist_str())
@@ -6139,6 +6251,8 @@ def _can_download_od_proof(req_class):
 @app.route('/api/od/pending')
 @staff_required
 def api_od_pending():
+    guard=_require_od_medical_access(api=True)
+    if guard: return guard
     _expire_od_requests_if_needed()
     role=session.get('role'); is_hod=bool(session.get('is_hod')); is_adv=bool(session.get('is_advisor')); adv_class=session.get('advisor_class')
     conn=_db(); c=conn.cursor()
@@ -6309,6 +6423,8 @@ def _apply_due_approved_od(conn=None):
 @app.route('/api/od/review', methods=['POST'])
 @staff_required
 def api_od_review():
+    guard=_require_od_medical_access(api=True)
+    if guard: return guard
     _expire_od_requests_if_needed()
     if session.get('role')=='admin':
         return jsonify({'ok':False,'error':'Admin is not involved in OD approval/rejection.'}), 403
@@ -6602,6 +6718,8 @@ def _advisor_contact_for_class(class_name):
 @app.route('/medical')
 @login_required
 def medical_page():
+    guard=_require_od_medical_access(api=False)
+    if guard: return guard
     role = session.get('role')
     student = _resolve_student_for_user() if role == 'student' else None
     contact = _advisor_contact_for_class((student[3] if student else session.get('advisor_class')) or '')
@@ -6729,6 +6847,8 @@ def api_medical_cancel():
 @app.route('/api/medical/pending')
 @staff_required
 def api_medical_pending():
+    guard=_require_od_medical_access(api=True)
+    if guard: return guard
     role = session.get('role'); is_hod = bool(session.get('is_hod')); is_adv = bool(session.get('is_advisor')); adv_class = session.get('advisor_class')
     qbase = """SELECT id,student_id,reg_no,student_name,class_name,semester_id,from_date,to_date,day_wise,periods_json,reason,status,
                       certificate_name,advisor_decision,advisor_note,hod_decision,hod_note,created_at,advisor_code FROM medical_requests """
@@ -6780,6 +6900,8 @@ def api_medical_pending():
 @app.route('/api/medical/review', methods=['POST'])
 @staff_required
 def api_medical_review():
+    guard=_require_od_medical_access(api=True)
+    if guard: return guard
     if session.get('role') == 'admin':
         return jsonify({'ok': False, 'error': 'Admin is not involved in medical leave approval/rejection.'}), 403
     data = request.get_json(silent=True) or {}
@@ -6867,6 +6989,8 @@ def api_medical_certificate(rid):
 @app.route('/api/medical/history')
 @staff_required
 def api_medical_history():
+    guard=_require_od_medical_access(api=True)
+    if guard: return guard
     role = session.get('role'); is_hod = bool(session.get('is_hod')); is_adv = bool(session.get('is_advisor')); adv_class = session.get('advisor_class')
     cls = (request.args.get('class') or '').strip(); status = (request.args.get('status') or '').strip()
     dfrom = (request.args.get('from') or '').strip(); dto = (request.args.get('to') or '').strip(); q = (request.args.get('q') or '').strip()
@@ -7054,6 +7178,8 @@ def reports_page():
 @app.route('/api/od/history')
 @staff_required
 def api_od_history():
+    guard=_require_od_medical_access(api=True)
+    if guard: return guard
     _expire_od_requests_if_needed()
     role=session.get('role'); is_hod=bool(session.get('is_hod')); is_adv=bool(session.get('is_advisor')); adv_class=session.get('advisor_class')
     cls=(request.args.get('class') or '').strip(); status=(request.args.get('status') or '').strip()
@@ -7302,11 +7428,15 @@ def api_analytics_overview():
     if cls: where.append('upper(s.class_name)=upper(?)'); params.append(cls)
     if dfrom: where.append('s.date>=?'); params.append(dfrom)
     if dto: where.append('s.date<=?'); params.append(dto)
-    if session.get('role')!='admin':
-        code=(session.get('staff_code') or session.get('username') or '').strip()
-        name=(session.get('display_name') or '').strip()
-        where.append("(upper(COALESCE(s.staff_code,''))=upper(?) OR upper(COALESCE(s.staff_name,''))=upper(?))")
-        params += [code,name]
+    if not _is_admin_scope():
+        if session.get('is_advisor') and session.get('advisor_class'):
+            where.append("upper(s.class_name)=upper(?)")
+            params.append(session.get('advisor_class'))
+        else:
+            code=(session.get('staff_code') or session.get('username') or '').strip()
+            name=(session.get('display_name') or '').strip()
+            where.append("(upper(COALESCE(s.staff_code,''))=upper(?) OR upper(COALESCE(s.staff_name,''))=upper(?))")
+            params += [code,name]
     wh=(' WHERE '+' AND '.join(where)) if where else ''
     c.execute("SELECT e.student_id,e.student_name,e.reg_no,s.class_name,e.status,count(*) FROM attendance_entries e JOIN attendance_sessions s ON s.id=e.session_id"+wh+" GROUP BY e.student_id,s.class_name,e.status", params)
     agg={}
@@ -7389,14 +7519,16 @@ def _analytics_finalize(bucket):
 @app.route('/api/analytics/insights')
 @staff_required
 def api_analytics_insights():
-    role=session.get('role'); is_admin=(role=='admin')
+    role=session.get('role'); is_admin_scope=_is_admin_scope(); is_advisor=bool(session.get('is_advisor')) and not is_admin_scope
     cls=(request.args.get('class') or '').strip()
     dfrom,dto=_clean_date_pair(request.args.get('from'),request.args.get('to'))
     absence=(request.args.get('absence') or 'any').strip().lower()
     if absence not in ('any','full_day','partial_day','period_wise','none'): absence='any'
     mode=(request.args.get('compare') or 'class').strip().lower()
-    if mode not in ('class','staff','period','student'): mode='class'
-    if not is_admin and mode not in ('class','student'): mode='class'
+    if mode not in ('class','staff','period','student','subject'): mode='class'
+    if is_advisor:
+        if mode not in ('class','staff','period','student','subject'): mode='subject'
+    elif not is_admin_scope and mode not in ('class','student','period','subject'): mode='class'
     sem=_semester_by_id(request.args.get('semester_id')) if request.args.get('semester_id') else None
     sem_no_raw=request.args.get('sem_no')
     by_raw=request.args.get('batch_start_year')
@@ -7412,7 +7544,11 @@ def api_analytics_insights():
     if cls: where.append('upper(s.class_name)=upper(?)'); params.append(cls)
     if dfrom: where.append('s.date>=?'); params.append(dfrom)
     if dto: where.append('s.date<=?'); params.append(dto)
-    if not is_admin:
+    advisor_class=session.get('advisor_class') if is_advisor else ''
+    if is_advisor and advisor_class:
+        cls=advisor_class
+        where.append("upper(s.class_name)=upper(?)"); params.append(advisor_class)
+    elif not is_admin_scope:
         code=(session.get('staff_code') or session.get('username') or '').strip()
         name=(session.get('display_name') or '').strip()
         where.append("(upper(COALESCE(s.staff_code,''))=upper(?) OR upper(COALESCE(s.staff_name,''))=upper(?))")
@@ -7495,33 +7631,42 @@ def api_analytics_insights():
     period_rows=[dict(v, **(_analytics_finalize(v['metrics']))) for v in period_buckets.values()]
     for row in class_rows+staff_rows+period_rows+students:
         row.pop('metrics',None)
+    subject_rows=[{'key':k,'label':k,'sub':'Subject','metrics':_analytics_blank()} for k in sorted({(it.get('subject') or 'Unspecified').strip() for it in filtered})]
+    subject_map={r['label']:r for r in subject_rows}
+    for it in filtered:
+        sk=(it.get('subject') or 'Unspecified').strip()
+        if sk in subject_map: _analytics_add(subject_map[sk]['metrics'],it)
+    subject_rows=[dict(v, **(_analytics_finalize(v['metrics']))) for v in subject_map.values()]
+    for row in subject_rows: row.pop('metrics',None)
     compare_rows=[]
     if mode=='class': compare_rows=class_rows
     elif mode=='staff': compare_rows=staff_rows
     elif mode=='period': compare_rows=period_rows
+    elif mode=='subject': compare_rows=subject_rows
     else:
         compare_rows=[{'key':str(s['student_id']),'label':(('Rep ' if _is_rep_role(s.get('student_role')) else '')+(s['name'] or '')),'sub':(s['reg_no'] or '')+(' - '+s['class'] if s['class'] else ''),
                        **{k:s[k] for k in ('present','absent','late','od','medical','other','total','credited','absent_minutes','percentage','absent_hours','defaulter')}} for s in students]
     compare_rows.sort(key=lambda x:(x.get('percentage') or 0, x.get('total') or 0, x.get('label') or ''), reverse=True)
     totals=_analytics_finalize(totals)
     if sem:
-        semester={'id':sem.get('id'),'label':sem.get('label') or 'Semester','start':dfrom or (sem.get('start_date') or ''),'end':dto or (sem.get('end_date') or ''),'is_current':int(sem.get('is_current') or 0),
-                  'sem_no':sem.get('sem_no'),'batch_start_year':sem.get('batch_start_year')}
+        semester=_semester_json(sem, batch_start_year=sem.get('batch_start_year'), on_date=_today_ist_str()) or {'label':sem.get('label') or 'Semester'}
+        semester.update({'start':dfrom or (sem.get('start_date') or ''),'end':dto or (sem.get('end_date') or ''),'is_current':int(semester.get('is_current') or sem.get('is_current') or 0)})
     else:
         info=parse_cohort_class(cls) if cls else None
         by=info.get('batch_start_year') if info else None
         if by is not None:
             cur_no=current_sem_for_batch(by)
             sem2=_batch_semester_row(by,cur_no)
-            semester=_semester_json(sem2,batch_start_year=by,on_date=_today_ist_str()) if sem2 else {'id':None,'label':f'Sem {cur_no}','start':dfrom or '','end':dto or '','is_current':0}
+            semester=_semester_json(sem2,batch_start_year=by,on_date=_today_ist_str()) if sem2 else {'id':None,'label':sem_display_label(by,cur_no,fallback=f'Sem {cur_no}'),'start':dfrom or '','end':dto or '','is_current':0}
         else:
-            semester={'id':None,'label':get_setting('semester_label','Current Semester'),'start':dfrom or get_setting('semester_start',''),'end':dto or get_setting('semester_end',''),'is_current':0}
+            semester={'id':None,'label':'Custom range','start':dfrom or '','end':dto or '','is_current':0}
+    scope_note='Admin/HOD view covers all matching sessions.' if is_admin_scope else ('Class advisor view covers own class timetable-assigned scope.' if is_advisor else 'Staff view covers only sessions handled/submitted by you.')
     return jsonify({'ok':True,'students':students,'defaulters':defaulters,'threshold':threshold,'semester':semester,
-                    'range':{'from':dfrom,'to':dto},'scope':'all' if is_admin else 'staff_handled',
+                    'range':{'from':dfrom,'to':dto},'scope':'all' if is_admin_scope else ('advisor_class' if is_advisor else 'staff_handled'),
                     'filters':{'absence':absence,'compare':mode,'class':cls},
                     'totals':totals,'comparison':{'mode':mode,'rows':compare_rows},
-                    'comparisons':{'class':class_rows,'staff':staff_rows,'period':period_rows},
-                    'note':('Admin view covers all matching sessions.' if is_admin else 'Staff view covers only sessions handled/submitted by you.')})
+                    'comparisons':{'class':class_rows,'staff':staff_rows,'period':period_rows,'subject':subject_rows},
+                    'note':scope_note})
 
 @app.route('/admin/audit')
 @admin_required

@@ -30,6 +30,7 @@
             <option value="">Select</option>
             {% for p in range(1,8) %}<option value="{{ p }}">Period {{ p }}</option>{% endfor %}
           </select>
+          <div class="form-text small" id="periodHint"></div>
         </div>
         <div class="col-md-4">
           <label class="form-label small mb-1">Timetable / Access</label>
@@ -73,6 +74,26 @@ let roster=[], canMark=false, ctx={};
 function esc(s){return (s??'').toString().replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
 function setMsg(t,cls='text-muted'){$('msg').className='small mt-2 '+cls; $('msg').textContent=t;}
 
+async function loadAllowed(){
+  const date=$('attDate').value, cls=$('className').value;
+  try{
+    const r=await fetch(`/api/attendance/allowed?date=${encodeURIComponent(date)}&class=${encodeURIComponent(cls)}`,{credentials:'same-origin'});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok||!d.ok){ setMsg(d.error||'Could not load allowed classes/periods.','text-danger'); return; }
+    const clsSel=$('className'); const curCls=clsSel.value;
+    if(Array.isArray(d.classes)){
+      clsSel.innerHTML=['<option value="">Select</option>'].concat(d.classes.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`)).join('');
+      if(curCls && d.classes.includes(curCls)) clsSel.value=curCls;
+      else if(d.classes.length===1) clsSel.value=d.classes[0];
+    }
+    const pSel=$('period'); const curP=pSel.value;
+    const allowed=(d.periods||[]).map(x=>Number(x.period));
+    pSel.querySelectorAll('option').forEach(o=>{ if(!o.value) return; const p=Number(o.value); o.disabled = cls ? !allowed.includes(p) : false; });
+    if(curP && allowed.length && !allowed.includes(Number(curP))) pSel.value='';
+    if(cls && !allowed.length) $('periodMeta').innerHTML='<div class="text-muted">No classes assigned for the selected date.</div>';
+    if(!d.classes || !d.classes.length) $('periodMeta').innerHTML='<div class="text-muted">No classes assigned for the selected date.</div>';
+  }catch(e){ setMsg('Could not load allowed classes/periods.','text-danger'); }
+}
 async function loadCell(){
   const cls=$('className').value, date=$('attDate').value, period=$('period').value;
   if(!cls||!date||!period) return;
@@ -85,9 +106,12 @@ async function loadCell(){
        <div class="text-muted">${esc(d.access_reason||'')}</div>
        ${cal?`<div class="mt-1">${cal}</div>`:''}
        ${d.calendar_blocked?`<div class="text-danger small mt-1">${esc(d.calendar_reason||'Blocked by academic calendar')}</div>`:''}`
-    : `<span class="text-danger">Timetable cell not found for selected period.</span>`;
+    : `<span class="text-danger">${esc(d.error||'Timetable cell not found for selected period.')}</span>`;
 }
-['className','attDate','period'].forEach(id=>$(id).addEventListener('change', loadCell));
+$('attDate').addEventListener('change', async()=>{ await loadAllowed(); await loadCell(); });
+$('className').addEventListener('change', async()=>{ await loadAllowed(); await loadCell(); });
+$('period').addEventListener('change', loadCell);
+loadAllowed();
 
 function render(){
   const q=($('searchBox').value||'').toLowerCase();

@@ -6,7 +6,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   let selectedSemester = null;
   let lastOverview = null;
-  let todayIst = '';
+  let todayIst = ''; let detailData = {days:[],hours:[],od_ml:[],overall:[]};
 
   function stClass(st){
     if (st==='Present') return 'st-Present';
@@ -105,6 +105,15 @@ document.addEventListener('DOMContentLoaded', () => {
     }).join(''):'<div class="small text-muted">No marked subject periods yet.</div>';
   }
 
+  
+  function openDetail(kind){
+    const titles={days:'Day-wise Details',hours:'Hour/Period Details',od_ml:'OD / Late / Medical Leave Details',overall:'Overall Period Details'};
+    const rows=(detailData&&detailData[kind])||[];
+    $('detailTitle').textContent=titles[kind]||'Details';
+    $('detailBody').innerHTML = rows.length ? rows.map(r=>`<tr><td>${esc(fmtDate(r.date)||r.date||'-')}</td><td>${esc(r.period??'-')}</td><td>${esc(r.subject||'-')}</td><td>${esc(r.staff||'-')}</td><td>${esc(r.status||'-')}</td></tr>`).join('') : '<tr><td colspan="5" class="text-muted small">No data available.</td></tr>';
+    bootstrap.Modal.getOrCreateInstance($('detailModal')).show();
+  }
+  document.addEventListener('click',e=>{ const b=e.target.closest('.detail-btn'); if(!b) return; e.preventDefault(); openDetail(b.dataset.detail); });
   async function loadDashboard(semesterId){
     const target=(semesterId===undefined? selectedSemester : semesterId);
     msg('Loading dashboard...');
@@ -134,7 +143,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('overviewRange').textContent = `${o.semester_label||'Semester'} | ${range}`;
     $('mSemester').textContent = o.semester_label || '-';
     if($('mSemesterSub')) $('mSemesterSub').textContent = range;
-    $('mWork').textContent = o.working_days ?? 0;
+    $('mWork').textContent = o.working_days_till_date ?? o.working_days ?? 0;
     $('mPresent').textContent = o.days_present ?? 0;
     $('mAbsent').textContent = o.days_absent ?? 0;
     $('mPct').textContent = (o.attendance_percentage ?? 0) + '%';
@@ -142,11 +151,14 @@ document.addEventListener('DOMContentLoaded', () => {
     $('mScheduled').textContent = o.scheduled_periods ?? 0;
     $('mOd').textContent = o.od_periods ?? 0;
     $('mLate').textContent = o.late_periods ?? 0;
+    if($('mMl')) $('mMl').textContent = o.medical_periods ?? 0;
     $('mAbsentP').textContent = o.absent_periods ?? 0;
-    $('mNotMarked').textContent = o.not_marked_periods ?? 0;
+    $('mNotMarked').textContent = o.unmarked_periods ?? 0;
+    if($('mHour')) $('mHour').textContent = `${o.total_periods_marked??0}/${o.scheduled_periods??0}`;
     if($('overviewDetail')){
-      $('overviewDetail').textContent = `Counted periods: ${o.present_periods??0} present, ${o.late_periods??0} late, ${o.od_periods??0} OD, ${o.medical_periods??0} medical, ${o.absent_periods??0} absent (${o.n_periods??0} N). Unmarked: ${o.unmarked_periods??0}; future not marked: ${(o.not_marked_periods??0)-(o.unmarked_periods??0)}.`;
+      $('overviewDetail').textContent = `Periods till date: ${o.present_periods??0} present, ${o.late_periods??0} late, ${o.od_periods??0} OD, ${o.medical_periods??0} medical, ${o.absent_periods??0} absent (${o.n_periods??0} N), ${o.unmarked_periods??0} unmarked. Future periods are excluded.`;
     }
+    if($('attQuote')) $('attQuote').textContent = o.quote || '';
     const targetEl=$('goalTarget');
     if(targetEl && !targetEl.dataset.touched) targetEl.value=String(o.threshold??75);
     renderGoal(o);
@@ -163,13 +175,14 @@ document.addEventListener('DOMContentLoaded', () => {
     renderToday(d.today_classes||[], d.next_class||null);
     renderHeatmap(d.grid||[]);
     renderSubjects(d.subjects||[]);
+    detailData = d.details || {days:[],hours:[],od_ml:[],overall:[]};
 
     // semester selector
     const sel=$('semSelect');
     if(sel){
       const opts=d.semesters||[];
       if(sel.dataset.sig!==JSON.stringify(opts.map(x=>x.id))){
-        sel.innerHTML=opts.map(s=>`<option value="${s.id}" data-sem-no="${s.sem_no||''}" data-batch="${s.batch_start_year||''}">Sem ${esc(s.sem_no||'?')} | ${esc(s.label)}${s.is_current||s.status==='current'?' (current)':''}${s.start_date?' | '+esc(s.start_date):''}${s.end_date?' to '+esc(s.end_date):''}</option>`).join('');
+        sel.innerHTML=opts.map(s=>`<option value="${s.id}" data-sem-no="${s.sem_no||''}" data-batch="${s.batch_start_year||''}">${esc(s.label||('Sem '+(s.sem_no||'?')))}${s.is_current||s.status==='current'?' (current)':''}${s.start_date?' | '+esc(s.start_date):''}${s.end_date?' to '+esc(s.end_date):''}</option>`).join('');
         sel.dataset.sig=JSON.stringify(opts.map(x=>x.id));
       }
       if(o.semester_id) sel.value=String(o.semester_id);
