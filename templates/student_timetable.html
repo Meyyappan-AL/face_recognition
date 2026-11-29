@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+{% block title %}My Timetable - Attendance ERP{% endblock %}
+{% block content %}
+<div class="container-fluid p-3 p-md-4">
+  <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+    <div>
+      <h4 class="mb-0">My Timetable</h4>
+      <div class="text-muted small" id="ttMeta">{% if student_info %}{{ student_info.class or '-' }} | {{ student_info.name }}{% endif %}</div>
+    </div>
+    <a href="/student_dashboard" class="btn btn-outline-secondary btn-sm">Back to Dashboard</a>
+  </div>
+  <div class="card p-3 shadow-sm">
+    <div class="table-responsive">
+      <table class="table table-sm table-bordered align-middle mb-0">
+        <thead><tr><th>Day</th><th>P1</th><th>P2</th><th>P3</th><th>P4</th><th>P5</th><th>P6</th><th>P7</th></tr></thead>
+        <tbody id="ttBody"><tr><td colspan="8" class="small text-muted">Loading timetable...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', async ()=>{
+  const esc=s=>(s??'').toString().replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  const days=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  try{
+    const r=await fetch('/api/student/dashboard',{credentials:'same-origin'});
+    const d=await r.json().catch(()=>({}));
+    const tt=d.timetable||{}; const sched=tt.schedule||{};
+    document.getElementById('ttMeta').textContent=(tt.class_name||'Class') + (tt.advisor?.name? ' | Advisor: '+tt.advisor.name : '');
+    const body=document.getElementById('ttBody');
+    body.innerHTML=days.map(day=>{
+      const list=sched[day]||[]; const byP={}; list.forEach(c=>{byP[String(c.period)]=c;});
+      const cells=[1,2,3,4,5,6,7].map(p=>{ const c=byP[String(p)]; if(!c) return '<td class="text-muted small">-</td>'; const sub=esc(c.display||c.subject||'-'); const st=esc((c.staff||[]).join(', ')); return `<td><div class="fw-semibold small">${sub}</div><div class="text-muted" style="font-size:.72rem">${st||''}</div></td>`; }).join('');
+      return `<tr><td class="fw-semibold">${day}</td>${cells}</tr>`;
+    }).join('');
+  }catch(e){
+    document.getElementById('ttBody').innerHTML='<tr><td colspan="8" class="text-danger small">Failed to load timetable.</td></tr>';
+  }
+});
+</script>
+{% endblock %}

@@ -1266,6 +1266,16 @@ def student_attendance_summary():
                 "student_role":profile.get('student_role','')}
     return render_template('student_attendance_summary.html', student_info=info, user=_current_user())
 
+@app.route('/student/timetable')
+@student_required
+def student_timetable_page():
+    student = _resolve_student_for_user(); info=None
+    if student:
+        profile = _student_profile_dict(student[0]) or {}
+        info = {"id":student[0],"name":student[1],"roll":student[2],"class":student[3],"section":student[4],"reg_no":student[5],"dob":student[7] if len(student)>7 else None,
+                "student_role":profile.get('student_role','')}
+    return render_template('student_timetable.html', student_info=info, user=_current_user())
+
 @app.route('/mark_attendance')
 @staff_required
 def mark_attendance_page():
@@ -5951,7 +5961,7 @@ def api_student_dashboard():
                 elif stt=='Medical Leave': stat['medical']+=1
                 elif stt in ('Absent','N'): stat['absent']+=1; day_absent=True
             elif stt==UNMARKED_STATUS: day_unmarked=True
-            period_detail.append({'date':g.get('date'),'period':p,'subject':c2.get('subject_display') or c2.get('subject') or '', 'staff':c2.get('marked_by') or '', 'status':('Future' if is_future else stt)})
+            period_detail.append({'date':g.get('date'),'period':p,'subject':c2.get('subject_display') or c2.get('subject') or '', 'staff':c2.get('marked_by') or '', 'status':('Future' if is_future else stt), 'status_key':('future' if is_future else _analytics_status_key(stt))})
         day_status='No Schedule'
         if day_counted>0 and day_credited>0: day_status='Present'
         elif day_counted>0: day_status='Absent'
@@ -6033,9 +6043,20 @@ def api_student_dashboard():
         sm=_semester_by_id(sem_meta['id'])
         if sm and sm.get('sem_no') is not None: export_qs['sem_no']=sm.get('sem_no')
         if sm and sm.get('batch_start_year') is not None: export_qs['batch_start_year']=sm.get('batch_start_year')
-    details={'days':day_detail,'hours':period_detail,
-             'od_ml':[x for x in period_detail if x.get('status') in ('OD','Medical Leave','Late')],
-             'overall':period_detail}
+    odml_rows=[]
+    for drow in sorted(grid,key=lambda x:x.get('date') or ''):
+        by_status={}
+        for p in range(1,8):
+            c2=(drow.get('periods') or {}).get(str(p)) or {}
+            stt=_normalize_attendance_status(c2.get('status'))
+            if stt not in ('OD','Medical Leave','Late'): continue
+            by_status.setdefault(stt,[]).append(f"P{p}")
+        for stt,ps in by_status.items():
+            odml_rows.append({'date':drow.get('date'),'period':', '.join(ps),'subject':'-','staff':'-','status':stt})
+    odml_rows.sort(key=lambda x:x.get('date') or '', reverse=True)
+    details={'days':day_detail,'hours':period_detail,'od_ml':odml_rows,'overall':period_detail,
+             'days_present':[r for r in day_detail if r.get('status')=='Present'],
+             'days_absent':[r for r in day_detail if r.get('status')=='Absent']}
     return jsonify({'ok':True,'student':st,'overview':overview,'semester':sem_meta,'semesters':sem_list,
                     'grid':grid,'absent_audit':absent_items[:500],'calendar_upcoming':cal_up,'timetable':timetable,'periods':list(range(1,8)),
                     'subjects':subjects,'today_classes':today_classes,'next_class':next_class,

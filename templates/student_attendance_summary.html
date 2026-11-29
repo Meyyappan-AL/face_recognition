@@ -29,15 +29,16 @@
 
   <div class="row g-2 mb-3">
     <div class="col-6 col-md-4 col-xl-2"><div class="card p-2 h-100 metric-card"><div class="label">Working Days</div><div class="value" id="mWork">-</div><div class="sub text-muted small">till date</div><button class="btn btn-link btn-sm p-0 mt-1 detail-btn" data-detail="days">View day-wise</button></div></div>
-    <div class="col-6 col-md-4 col-xl-2"><div class="card p-2 h-100 metric-card"><div class="label">Days Present</div><div class="value text-success" id="mPresent">-</div><div class="sub text-muted small">credited day has present/OD/late/ML</div><button class="btn btn-link btn-sm p-0 mt-1 detail-btn" data-detail="days">View day-wise</button></div></div>
-    <div class="col-6 col-md-4 col-xl-2"><div class="card p-2 h-100 metric-card"><div class="label">Days Absent</div><div class="value text-danger" id="mAbsent">-</div><div class="sub text-muted small">Absent and N counted</div><button class="btn btn-link btn-sm p-0 mt-1 detail-btn" data-detail="days">View day-wise</button></div></div>
-    <div class="col-6 col-md-4 col-xl-2"><div class="card p-2 h-100 metric-card"><div class="label">Overall %</div><div class="value" id="mPct">-</div><div class="sub text-muted small"><span id="mMarked">0</span> of <span id="mScheduled">0</span> periods</div><button class="btn btn-link btn-sm p-0 mt-1 detail-btn" data-detail="overall">View period-wise</button></div></div>
+    <div class="col-6 col-md-4 col-xl-2"><div class="card p-2 h-100 metric-card"><div class="label">Days Present</div><div class="value text-success" id="mPresent">-</div><div class="sub text-muted small">only present/credited days</div><button class="btn btn-link btn-sm p-0 mt-1 detail-btn" data-detail="days_present">View present days</button></div></div>
+    <div class="col-6 col-md-4 col-xl-2"><div class="card p-2 h-100 metric-card"><div class="label">Days Absent</div><div class="value text-danger" id="mAbsent">-</div><div class="sub text-muted small">Absent and N counted</div><button class="btn btn-link btn-sm p-0 mt-1 detail-btn" data-detail="days_absent">View absent days</button></div></div>
+    <div class="col-6 col-md-4 col-xl-2"><div class="card p-2 h-100 metric-card"><div class="label">Overall %</div><div class="value" id="mPct">-</div><div class="sub text-muted small"><span id="mMarked">0</span> marked / <span id="mScheduled">0</span> scheduled</div><button class="btn btn-link btn-sm p-0 mt-1 detail-btn" data-detail="overall">View period-wise</button></div></div>
     <div class="col-6 col-md-4 col-xl-2"><div class="card p-2 h-100 metric-card"><div class="label">Hour / Period</div><div class="value" style="font-size:1rem" id="mHour">-</div><div class="sub text-muted small"><span id="mAbsentP">0</span> absent, <span id="mNotMarked">0</span> unmarked</div><button class="btn btn-link btn-sm p-0 mt-1 detail-btn" data-detail="overall">View period-wise</button></div></div>
-    <div class="col-6 col-md-4 col-xl-2"><div class="card p-2 h-100 metric-card"><div class="label">OD / Late / ML</div><div class="value" style="font-size:1rem"><span id="mOd">0</span> OD / <span id="mLate">0</span> L / <span id="mMl">0</span> ML</div><div class="sub text-muted small">Medical Leave = ML; credited statuses</div><button class="btn btn-link btn-sm p-0 mt-1 detail-btn" data-detail="od_ml">View details</button></div></div>
+    <div class="col-6 col-md-4 col-xl-2"><div class="card p-2 h-100 metric-card"><div class="label">OD / Late / ML</div><div class="value" style="font-size:1rem"><span id="mOd">0</span> OD / <span id="mLate">0</span> L / <span id="mMl">0</span> ML</div><div class="sub text-muted small">Medical Leave = ML; credited</div><button class="btn btn-link btn-sm p-0 mt-1 detail-btn" data-detail="od_ml">View day-wise OD/Late/ML</button></div></div>
   </div>
 
   <div class="card p-3 mb-3">
     <div class="small text-muted" id="overviewDetail"></div>
+    <div class="small text-muted mt-1"><strong>How Overall % is calculated:</strong> <code>credited marked periods ÷ counted marked periods × 100</code>. Credited = Present, Late, OD, Medical Leave. Counted excludes unmarked (<code>-</code>) and future/not-due periods. Example: 26 credited out of 26 marked = 100%, even if 695 are scheduled and 669 are unmarked.</div>
     <div class="alert alert-warning py-2 small mt-2 mb-0 d-none" id="pctWarning"></div>
   </div>
 
@@ -51,7 +52,15 @@
   <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
     <div class="modal-content">
       <div class="modal-header"><h5 class="modal-title" id="detailTitle">Details</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
-      <div class="modal-body"><div class="table-responsive"><table class="table table-sm table-striped"><thead><tr><th>Date</th><th>Period</th><th>Subject</th><th>Staff</th><th>Status</th></tr></thead><tbody id="detailBody"><tr><td colspan="5" class="text-muted small">No data.</td></tr></tbody></table></div></div>
+      <div class="modal-body">
+        <div id="periodFilters" class="row g-2 mb-2 d-none">
+          <div class="col-6 col-md-3"><label class="form-label small mb-1">Status</label><select id="detailStatus" class="form-select form-select-sm"><option value="">All statuses</option><option value="Present">Present</option><option value="Absent">Absent</option><option value="N">N</option><option value="OD">OD</option><option value="Late">Late</option><option value="Medical Leave">Medical Leave</option><option value="-">Unmarked (-)</option><option value="Future">Future/Not due</option></select></div>
+          <div class="col-6 col-md-3"><label class="form-label small mb-1">Period</label><select id="detailPeriod" class="form-select form-select-sm"><option value="">All periods</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select></div>
+          <div class="col-12 col-md-4"><label class="form-label small mb-1">Search subject/staff</label><input id="detailSearch" class="form-control form-control-sm" placeholder="Type to filter"></div>
+          <div class="col-12 col-md-2 d-flex align-items-end"><div class="small text-muted" id="detailCount"></div></div>
+        </div>
+        <div class="table-responsive"><table class="table table-sm table-striped"><thead id="detailHead"><tr><th>Date</th><th>Period</th><th>Subject</th><th>Staff</th><th>Status</th></tr></thead><tbody id="detailBody"><tr><td colspan="5" class="text-muted small">No data.</td></tr></tbody></table></div>
+      </div>
     </div>
   </div>
 </div>

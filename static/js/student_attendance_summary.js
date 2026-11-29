@@ -2,7 +2,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   const $=id=>document.getElementById(id);
   const esc=s=>(s??'').toString().replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
   const msg=(t,c='text-muted')=>{const e=$('sumMsg'); if(e){e.className='small mb-2 '+c; e.textContent=t;}};
-  let selectedSemester=null,lastOverview=null,detailData={days:[],overall:[],od_ml:[]};
+  let selectedSemester=null,lastOverview=null,detailData={days:[],days_present:[],days_absent:[],overall:[],od_ml:[]}, detailKind='days', detailRows=[];
   function fmtDate(iso){ if(!iso) return '-'; const d=new Date(iso+'T00:00:00'); if(isNaN(d)) return iso; return d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}); }
   function renderGoal(o){
     const el=$('goalResult'), targetEl=$('goalTarget'); if(!el||!targetEl) return;
@@ -15,11 +15,36 @@ document.addEventListener('DOMContentLoaded',()=>{
     else if(target>=100){ el.innerHTML=`You are at <strong>${pct.toFixed(2)}%</strong>. Attend all remaining counted periods to reach <strong>100%</strong>.`; }
     else { const need=Math.ceil((target*total-100*attended)/(100-target)); el.innerHTML=`You are at <strong>${pct.toFixed(2)}%</strong>. Attend the next <strong>${Math.max(0,need)}</strong> counted period(s) consecutively to reach <strong>${target}%</strong>.`; }
   }
+  function renderDetailTable(){
+    const isOd=detailKind==='od_ml';
+    const isPeriod=detailKind==='overall' || detailKind==='hours';
+    $('periodFilters').classList.toggle('d-none', !isPeriod);
+    $('detailHead').innerHTML = isOd
+      ? '<tr><th>Date</th><th>Periods</th><th>Status</th></tr>'
+      : '<tr><th>Date</th><th>Period</th><th>Subject</th><th>Staff</th><th>Status</th></tr>';
+    let rows=[...detailRows];
+    if(isPeriod){
+      const st=$('detailStatus').value, pd=$('detailPeriod').value, q=($('detailSearch').value||'').toLowerCase().trim();
+      if(st) rows=rows.filter(r=>String(r.status||'')===st);
+      if(pd) rows=rows.filter(r=>String(r.period||'')===String(pd));
+      if(q) rows=rows.filter(r=>`${r.subject||''} ${r.staff||''}`.toLowerCase().includes(q));
+    }
+    if($('detailCount')) $('detailCount').textContent=rows.length+' row(s)';
+    if(!rows.length){ $('detailBody').innerHTML=`<tr><td colspan="${isOd?3:5}" class="text-muted small">No data available.</td></tr>`; return; }
+    $('detailBody').innerHTML = rows.map(r=> isOd
+      ? `<tr><td>${esc(fmtDate(r.date)||r.date||'-')}</td><td>${esc(r.period??'-')}</td><td>${esc(r.status||'-')}</td></tr>`
+      : `<tr><td>${esc(fmtDate(r.date)||r.date||'-')}</td><td>${esc(r.period??'-')}</td><td>${esc(r.subject||'-')}</td><td>${esc(r.staff||'-')}</td><td>${esc(r.status||'-')}</td></tr>`
+    ).join('');
+  }
   function openDetail(kind){
-    const titles={days:'Day-wise Details',overall:'Period-wise Details',od_ml:'OD / Late / Medical Leave Details'};
-    const rows=(detailData&&detailData[kind])||[];
+    detailKind=kind;
+    const titles={days:'Day-wise Details',days_present:'Present Days',days_absent:'Absent Days',overall:'Period-wise Details',hours:'Period-wise Details',od_ml:'OD / Late / Medical Leave (Day-wise)'};
+    detailRows=(detailData&&detailData[kind])||[];
     $('detailTitle').textContent=titles[kind]||'Details';
-    $('detailBody').innerHTML = rows.length ? rows.map(r=>`<tr><td>${esc(fmtDate(r.date)||r.date||'-')}</td><td>${esc(r.period??'-')}</td><td>${esc(r.subject||'-')}</td><td>${esc(r.staff||'-')}</td><td>${esc(r.status||'-')}</td></tr>`).join('') : '<tr><td colspan="5" class="text-muted small">No data available.</td></tr>';
+    if($('detailStatus')) $('detailStatus').value='';
+    if($('detailPeriod')) $('detailPeriod').value='';
+    if($('detailSearch')) $('detailSearch').value='';
+    renderDetailTable();
     bootstrap.Modal.getOrCreateInstance($('detailModal')).show();
   }
   document.addEventListener('click',e=>{const b=e.target.closest('.detail-btn'); if(!b) return; e.preventDefault(); openDetail(b.dataset.detail);});
@@ -60,7 +85,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     else warn.classList.add('d-none');
     const targetEl=$('goalTarget'); if(targetEl && !targetEl.dataset.touched) targetEl.value=String(o.threshold??75);
     renderGoal(o);
-    detailData=d.details || {days:[],overall:[],od_ml:[]};
+    detailData=d.details || {days:[],days_present:[],days_absent:[],overall:[],hours:[],od_ml:[]};
     const sel=$('semSelect');
     if(sel){ const opts=d.semesters||[]; if(sel.dataset.sig!==JSON.stringify(opts.map(x=>x.id))){ sel.innerHTML=opts.map(s=>`<option value="${s.id}" data-sem-no="${s.sem_no||''}" data-batch="${s.batch_start_year||''}">${esc(s.label||('Sem '+(s.sem_no||'?')))}${s.is_current||s.status==='current'?' (current)':''}</option>`).join(''); sel.dataset.sig=JSON.stringify(opts.map(x=>x.id)); } if(o.semester_id) sel.value=String(o.semester_id); }
   }
@@ -68,5 +93,6 @@ document.addEventListener('DOMContentLoaded',()=>{
   $('refreshBtn')?.addEventListener('click',()=>load());
   $('semSelect')?.addEventListener('change',()=>load(null));
   $('goalTarget')?.addEventListener('input',()=>{ $('goalTarget').dataset.touched='1'; if(lastOverview) renderGoal(lastOverview); });
+  ['detailStatus','detailPeriod','detailSearch'].forEach(id=>{ const el=$(id); if(!el) return; const evt=id==='detailSearch'?'input':'change'; el.addEventListener(evt,renderDetailTable); });
   load();
 });
