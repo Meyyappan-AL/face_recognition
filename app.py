@@ -5888,7 +5888,17 @@ def api_student_dashboard():
         emap={}
     emaps=_elective_lookup()
     conn.close()
-    tt=load_timetable(class_name) if class_name else None
+    ver_id=request.args.get('version_id')
+    tt=None
+    if ver_id and class_name:
+        try:
+            vr=_timetable_version_row(int(ver_id))
+            if vr and str(vr.get('class_name') or '').upper()==class_name.upper():
+                obj=json.loads(vr.get('json_data') or '{}')
+                tt=obj if isinstance(obj,dict) else None
+        except Exception: tt=None
+    if tt is None:
+        tt=load_timetable(class_name) if class_name else None
     if tt:
         tt=dict(tt); tt['schedule']=_apply_elective_map_to_schedule(tt.get('schedule') or {}, emap)
     sched=(tt or {}).get('schedule') or {}
@@ -6059,7 +6069,7 @@ def api_student_dashboard():
     elif pct>=threshold: attendance_quote='You are on track. Protect your buffer by attending regularly.'
     elif pct>=max(0,threshold-10): attendance_quote='Close to the target. A few consistent days can lift you above the threshold.'
     else: attendance_quote='Attendance needs attention. Prioritize upcoming classes and consult your advisor.'
-    overview={'semester_id':sem_meta.get('id'),'semester_label':sem_meta.get('label') or 'Semester','semester_name':sem_meta.get('label') or 'Semester',
+    overview={'semester_id':sem_meta.get('id'),'semester_label':sem_meta.get('label') or 'Semester','semester_name':sem_meta.get('label') or 'Semester','class_name':class_name,
               'is_current':int(sem_meta.get('is_current') or 0),'from':sem_meta.get('from'),'to':sem_meta.get('to'),
               'working_days':working_days,'working_days_till_date':working_days,'days_present':days_present_n,'days_absent':days_absent,'days_unmarked':days_unmarked_n,
               'scheduled_periods':scheduled_periods,'total_periods_marked':total_marked,'not_marked_periods':unmarked_p2+not_marked_future_p2,

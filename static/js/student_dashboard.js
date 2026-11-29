@@ -37,6 +37,70 @@ document.addEventListener('DOMContentLoaded', () => {
     return d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});
   }
 
+
+  async function loadTTVersions(semId, cls){
+    const vSel=$('ttVerSelect'); if(!vSel) return;
+    vSel.innerHTML='<option value="">Current version</option>';
+    const sem=(window.__sdSemesters||[]).find(x=>String(x.id)===String(semId))||{};
+    if(!cls) return;
+    const params=new URLSearchParams({class_name:cls});
+    if(sem.sem_no!=null) params.set('sem_no',sem.sem_no);
+    if(sem.batch_start_year!=null) params.set('batch_start_year',sem.batch_start_year);
+    try{
+      const r=await fetch('/api/timetable/versions?'+params.toString(),{credentials:'same-origin'});
+      const d=await r.json().catch(()=>({}));
+      (d.versions||[]).forEach(v=>{
+        const o=document.createElement('option'); o.value=v.id; o.textContent=`v${v.version_no}${v.is_active?' (active)':''}`; vSel.appendChild(o);
+      });
+    }catch(e){}
+  }
+  async function renderTimetableBySelection(){
+    const body=$('ttBody'); if(!body) return;
+    const sel=$('ttSemSelect'); const sem=(window.__sdSemesters||[]).find(x=>String(x.id)===String(sel?.value))||{};
+    const ver=$('ttVerSelect')?.value||'';
+    const params=new URLSearchParams();
+    if(sem.sem_no!=null) params.set('sem_no',sem.sem_no);
+    if(sem.batch_start_year!=null) params.set('batch_start_year',sem.batch_start_year);
+    if(!sem.sem_no && sem.id) params.set('semester_id',sem.id);
+    if(ver) params.set('version_id',ver);
+    const ttMsg=$('ttMsg'); if(ttMsg) ttMsg.textContent='Loading timetable...';
+    try{
+      const r=await fetch('/api/student/dashboard?'+params.toString(),{credentials:'same-origin'});
+      const d=await r.json().catch(()=>({}));
+      if(!r.ok||!d.ok){ body.innerHTML='<tr><td colspan="8" class="small text-danger">Failed to load timetable.</td></tr>'; return; }
+      renderTimetableTable(d.timetable||{});
+      if(ttMsg) ttMsg.textContent='';
+    }catch(e){ body.innerHTML='<tr><td colspan="8" class="small text-danger">Failed to load timetable.</td></tr>'; }
+  }
+  function renderTimetableTable(tt){
+    const body=$('ttBody'); if(!body) return;
+    const sched=tt.schedule||{}; const slots=tt.slots||[]; const slotMap={}; slots.forEach(s=>{slotMap[String(s.period)]=s;});
+    const days=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+    const hasTT = Object.keys(sched).length>0;
+    body.innerHTML = hasTT ? days.map(dk=>{
+      let tds=`<th class="date-col">${esc(dk.slice(0,3))}</th>`;
+      for(let p=1;p<=7;p++){
+        const cell=(sched[dk]||[]).find(x=>String(x.period)===String(p))||{};
+        const sl=slotMap[String(p)]||{};
+        const label=cell.display||cell.subject||'—';
+        tds+=`<td title="${esc((sl.start||'')+'-'+(sl.end||''))} ${esc((cell.staff||[]).join(', '))}"><div style="font-size:.68rem;line-height:1.1">${esc(label)}</div></td>`;
+      }
+      return `<tr>${tds}</tr>`;
+    }).join('') : '<tr><td colspan="8" class="small text-muted">Timetable not configured for this class.</td></tr>';
+  }
+  function renderTimetableUI(d){
+    window.__sdSemesters=d.semesters||[];
+    const sel=$('ttSemSelect'); if(!sel) { if($('ttBody')) renderTimetableTable(d.timetable||{}); return; }
+    const opts=window.__sdSemesters;
+    if(sel.dataset.sig!==JSON.stringify(opts.map(x=>x.id))){
+      sel.innerHTML=opts.map(x=>{const cur=x.is_current||x.status==='current'; return `<option value="${x.id}" data-sem-no="${x.sem_no||''}" data-batch="${x.batch_start_year||''}">${esc(x.label||('Sem '+(x.sem_no||'?')))}${cur?' (current)':''}</option>`;}).join('') || '<option value="">Semester</option>';
+      sel.dataset.sig=JSON.stringify(opts.map(x=>x.id));
+    }
+    if(d.overview?.semester_id) sel.value=String(d.overview.semester_id);
+    renderTimetableTable(d.timetable||{});
+    window.__sdClass=d.student?.class||d.overview?.class_name||d.timetable?.class_name||window.__sdClass||''; loadTTVersions(sel.value, window.__sdClass);
+  }
+
   function renderGoal(o){
     const el=$('goalResult'); const targetEl=$('goalTarget');
     if(!el || !targetEl) return;
@@ -128,6 +192,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     renderToday(d.today_classes||[], d.next_class||null);
     renderHeatmap(d.grid||[]);
+    renderTimetableUI(d);
 
     // semester selector
     const sel=$('semSelect');
@@ -145,7 +210,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if($('calendarStrip')) $('calendarStrip').innerHTML = cal.length ? cal.slice(0,8).map(c=>`<span class="badge bg-light text-dark border cal-chip" title="${esc(c.notes||'')}">${esc(fmtDate(c.date))}${c.end_date&&c.end_date!==c.date?' to '+esc(fmtDate(c.end_date)):''} - ${esc(c.title)} <span class="text-muted">(${esc(c.type)})</span></span>`).join('') : '<span class="muted-help">No upcoming calendar events from admin.</span>';
 
     // grid
-    const grid=d.grid||[]; const body=$('gridBody');
+    const grid=d.grid||[]; const body=$('gridBody'); if(!body) return;
     if (!grid.length) { body.innerHTML = '<tr><td colspan="8" class="small text-muted">No scheduled periods in this semester yet.</td></tr>'; }
     else {
       body.innerHTML = grid.map(row => {
@@ -185,7 +250,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // audit
     const audit=d.absent_audit||[]; const a=$('auditList');
-    a.innerHTML = audit.length ? audit.map(x=>{
+    if(a) a.innerHTML = audit.length ? audit.map(x=>{
       const src=x.status==='N'?'Marked N (absence)':(x.marked_by?'Marked by '+esc(x.marked_by):'Recorded');
       return `<div class="p-2 mb-2 bg-white rounded audit-item small"><div><strong>${esc(fmtDate(x.date))}</strong> - P${esc(x.period)} - ${esc(x.subject||'')}</div><div class="text-muted">${esc(x.status||'Absent')} | ${esc(src)}</div></div>`;
     }).join('') : '<div class="small text-muted">No absent periods in this range.</div>';
@@ -350,5 +415,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('semSelect')?.addEventListener('change', e=>{ selectedSemester=e.target.value; loadDashboard(selectedSemester); });
   $('goalTarget')?.addEventListener('input', e=>{ e.target.dataset.touched='1'; renderGoal(lastOverview||{}); });
   $('refreshDash')?.addEventListener('click', ()=>{ loadDashboard(); loadNotifications(); });
+  $('ttSemSelect')?.addEventListener('change', async ()=>{ await loadTTVersions($('ttSemSelect').value, (lastOverview?.class||window.__sdClass||'')); await renderTimetableBySelection(); });
+  $('ttVerSelect')?.addEventListener('change', ()=>renderTimetableBySelection());
   loadDashboard(); loadNotifications();
 });

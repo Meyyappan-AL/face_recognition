@@ -68,7 +68,7 @@ document.addEventListener('DOMContentLoaded', async ()=>{
         return `<tr><td class="fw-semibold">${day}</td>${cells}</tr>`;
       }).join('');
       msg('');
-    }catch(e){ msg('Failed to load timetable.','text-danger'); }
+    }catch(e){ msg('Failed to load timetable: '+(e.message||e),'text-danger'); }
   }
   try{
     const r=await fetch('/api/student/dashboard',{credentials:'same-origin'});
@@ -79,7 +79,7 @@ document.addEventListener('DOMContentLoaded', async ()=>{
     if(selectedSem) sel.value=String(selectedSem);
     await loadVersions(sel.value);
     await load();
-  }catch(e){ msg('Failed to load timetable.','text-danger'); }
+  }catch(e){ msg('Failed to load timetable: '+(e.message||e),'text-danger'); }
   $('semSelect').addEventListener('change', async ()=>{ await loadVersions($('semSelect').value); await load(); });
   $('verSelect').addEventListener('change', load);
 });
