@@ -3975,8 +3975,14 @@ def attendance_record():
     if cls: where.append('upper(s.class_name)=upper(?)'); params.append(cls)
     if report_from: where.append('s.date>=?'); params.append(report_from)
     if report_to: where.append('s.date<=?'); params.append(report_to)
-    scope_clause,scope_params=_staff_scope_where()
-    if scope_clause: where.append(scope_clause); params += scope_params
+    if _is_admin_scope():
+        pass
+    elif bool(session.get('is_advisor')) and session.get('advisor_class'):
+        where.append('upper(s.class_name)=upper(?)'); params.append(session.get('advisor_class'))
+        cls = cls or (session.get('advisor_class') or '').strip()
+    else:
+        scope_clause,scope_params=_staff_scope_where()
+        if scope_clause: where.append(scope_clause); params += scope_params
     wh=(' WHERE '+' AND '.join(where)) if where else ''
     q = ("SELECT s.date,s.class_name,s.period,s.subject_display,e.student_name,e.reg_no,e.status,e.marked_by,e.updated_at,s.id,e.student_id,e.elective_label "
          "FROM attendance_entries e JOIN attendance_sessions s ON s.id=e.session_id"+wh+" ORDER BY s.date DESC,s.period DESC,s.class_name,e.student_name LIMIT 5000")
@@ -7077,8 +7083,14 @@ def download_period_csv():
     if cls: where.append('upper(s.class_name)=upper(?)'); params.append(cls)
     if report_from: where.append('s.date>=?'); params.append(report_from)
     if report_to: where.append('s.date<=?'); params.append(report_to)
-    scope_clause,scope_params=_staff_scope_where()
-    if scope_clause: where.append(scope_clause); params += scope_params
+    if _is_admin_scope():
+        pass
+    elif bool(session.get('is_advisor')) and session.get('advisor_class'):
+        where.append('upper(s.class_name)=upper(?)'); params.append(session.get('advisor_class'))
+        cls = cls or (session.get('advisor_class') or '').strip()
+    else:
+        scope_clause,scope_params=_staff_scope_where()
+        if scope_clause: where.append(scope_clause); params += scope_params
     wh=(' WHERE '+' AND '.join(where)) if where else ''
     c.execute("SELECT s.date,s.class_name,s.period,s.subject_display,e.reg_no,e.student_name,e.status,e.marked_by,e.updated_at,e.student_id,e.elective_label FROM attendance_entries e JOIN attendance_sessions s ON s.id=e.session_id"+wh+" ORDER BY s.date,s.period,s.class_name,e.student_name", params)
     rows=c.fetchall(); conn.close()
@@ -7788,8 +7800,14 @@ def download_defaulters_csv():
     if cls: where.append('upper(s.class_name)=upper(?)'); params.append(cls)
     if report_from: where.append('s.date>=?'); params.append(report_from)
     if report_to: where.append('s.date<=?'); params.append(report_to)
-    scope_clause,scope_params=_staff_scope_where()
-    if scope_clause: where.append(scope_clause); params += scope_params
+    if _is_admin_scope():
+        pass
+    elif bool(session.get('is_advisor')) and session.get('advisor_class'):
+        where.append('upper(s.class_name)=upper(?)'); params.append(session.get('advisor_class'))
+        cls = cls or (session.get('advisor_class') or '').strip()
+    else:
+        scope_clause,scope_params=_staff_scope_where()
+        if scope_clause: where.append(scope_clause); params += scope_params
     wh=(' WHERE '+' AND '.join(where)) if where else ''
     c.execute("SELECT e.student_id,e.student_name,e.reg_no,s.class_name,s.date,e.status FROM attendance_entries e JOIN attendance_sessions s ON s.id=e.session_id"+wh+" ORDER BY e.student_name", params)
     raw=c.fetchall(); conn.close()
