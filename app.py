@@ -4327,30 +4327,53 @@ def _staff_assigned_classes_for_date(date_str=None):
                 allowed.append(cls); break
     return sorted(set(allowed))
 
+def _attendance_allowed_payload(date_str, cls=''):
+    date_str=(date_str or _today_ist_str()).strip()
+    cls=(cls or '').strip()
+    role=(session.get('role') or '').lower()
+    is_priv=_is_admin_or_hod()
+    is_adv=bool(session.get('is_advisor')) and bool(session.get('advisor_class')) and not is_priv
+    all_classes=sorted(get_classes(), key=lambda x:str(x).upper())
+    if is_priv:
+        classes=list(all_classes); scope='all'
+    else:
+        classes=_staff_assigned_classes_for_date(date_str)
+        if is_adv:
+            ac=canonical_class_name(session.get('advisor_class') or '') or (session.get('advisor_class') or '').strip()
+            if ac in all_classes and ac not in classes: classes=sorted(set(classes+[ac]), key=lambda x:str(x).upper())
+        scope='advisor' if is_adv else 'staff'
+    if cls and cls not in classes:
+        cls=''
+    periods=[]
+    for p in range(1,8):
+        if not cls:
+            periods.append({'period':p,'allowed':False,'reason':'Select a class'})
+            continue
+        ok,reason=can_mark_period(cls,date_str,p)
+        periods.append({'period':p,'allowed':bool(ok),'reason':reason})
+    allowed_periods=[p for p in periods if p.get('allowed')]
+    message=''
+    if not classes:
+        message='No classes are configured. Please contact the administrator.' if is_priv else 'No classes scheduled for you on the selected date.'
+    elif cls and not allowed_periods:
+        message='No periods available for you in this class on the selected date.'
+    elif not cls and not is_priv:
+        message='Select a class to view available periods for the selected date.'
+    return {'ok':True,'date':date_str,'class':cls,'classes':classes,'periods':periods,'allowed_periods':allowed_periods,'scope':scope,'message':message}
+
 @app.route('/api/attendance/allowed')
 @staff_required
 def api_attendance_allowed():
     date_str=(request.args.get('date') or _today_ist_str()).strip()
     cls=(request.args.get('class') or request.args.get('class_name') or '').strip()
-    classes=_staff_assigned_classes_for_date(date_str) if not _is_admin_or_hod() else sorted(get_classes())
-    if session.get('is_advisor') and session.get('advisor_class') and not _is_admin_or_hod():
-        ac=session.get('advisor_class')
-        if ac in get_classes(): classes=sorted(set(classes+[ac]))
-    periods=[]
-    if cls:
-        for p in range(1,8):
-            ok,reason=can_mark_period(cls,date_str,p)
-            if ok: periods.append({'period':p,'reason':reason})
-    return jsonify({'ok':True,'date':date_str,'class':cls,'classes':classes,'periods':periods})
+    return jsonify(_attendance_allowed_payload(date_str, cls))
 
 @app.route('/take_attendance')
 @staff_required
 def take_attendance_page():
-    classes=get_classes() if _is_admin_or_hod() else _staff_assigned_classes_for_date(_today_ist_str())
-    if session.get('is_advisor') and session.get('advisor_class') and not _is_admin_or_hod():
-        ac=session.get('advisor_class')
-        if ac in get_classes() and ac not in classes: classes=sorted(set(classes+[ac]))
-    return render_template('take_attendance.html', user=_current_user(), classes=classes, today=_today_ist_str())
+    date_str=_today_ist_str()
+    payload=_attendance_allowed_payload(date_str, '')
+    return render_template('take_attendance.html', user=_current_user(), classes=payload.get('classes') or [], today=date_str)
 
 @app.route('/profile')
 @login_required
@@ -4529,9 +4552,17 @@ def api_attendance_submit():
     except Exception: pass
     can_override_od = is_admin or bool(session.get('is_hod'))
     emaps=_elective_lookup() if cell.get('options') else {}
+    class_student_ids=set()
+    try:
+        c.execute('SELECT id FROM students WHERE upper(class)=upper(?) AND (active IS NULL OR active=1)', (cls,))
+        class_student_ids={int(r[0]) for r in c.fetchall()}
+    except Exception:
+        class_student_ids=set()
     for m in marks:
         try:
             stid=int(m.get('student_id')); status=_normalize_attendance_status(m.get('status'))
+            if class_student_ids and stid not in class_student_ids:
+                blocked += 1; details.append({'student_id':stid,'blocked':'Student is not in selected class'}); continue
             c.execute('SELECT status,source FROM attendance_entries WHERE session_id=? AND student_id=?',(sess,stid)); prev=c.fetchone(); prev_st=_normalize_attendance_status(prev[0] if prev else None); prev_src=(prev[1] if prev else None)
             od_approved = (stid in approved_od) or (prev_st=='OD' and prev_src=='od_workflow')
             if od_approved and not can_override_od:
