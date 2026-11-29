@@ -2,7 +2,7 @@
   "class": "24IT5B",
   "hall": "202",
   "class_advisor": {
-    "name": "Ms.T.Kokilavani",
+    "name": "Ms. T. Kokilavani",
     "initials": "TK",
     "is_hod": false
   },
@@ -10,13 +10,13 @@
     {
       "period": 1,
       "label": "Hour 1",
-      "start": "9:00",
-      "end": "9:45"
+      "start": "09:00",
+      "end": "09:45"
     },
     {
       "period": 2,
       "label": "Hour 2",
-      "start": "9:45",
+      "start": "09:45",
       "end": "10:35"
     },
     {
@@ -34,20 +34,20 @@
     {
       "period": 5,
       "label": "Hour 5",
-      "start": "1:20",
-      "end": "2:15"
+      "start": "13:20",
+      "end": "14:15"
     },
     {
       "period": 6,
       "label": "Hour 6",
-      "start": "2:15",
-      "end": "3:10"
+      "start": "14:15",
+      "end": "15:10"
     },
     {
       "period": 7,
       "label": "Hour 7",
-      "start": "3:20",
-      "end": "4:15"
+      "start": "15:20",
+      "end": "16:15"
     }
   ],
   "breaks": [
@@ -83,7 +83,11 @@
           "ES",
           "TK"
         ],
-        "display": "PE-I (ES, TK)"
+        "display": "PE-I (ES, TK)",
+        "options": [
+          "22ITE22 - Service Oriented Architecture (ES)",
+          "22ITE61 - Knowledge Engineering (TK)"
+        ]
       },
       {
         "period": 3,
@@ -99,7 +103,11 @@
         "staff": [
           "MS"
         ],
-        "display": "OE-I (MS)"
+        "display": "OE-I (MS)",
+        "options": [
+          "22BMO01 - Biometric Systems and their Applications (MS/BME)",
+          "22GEO01 - NCC Studies - I (BD/ECE)"
+        ]
       },
       {
         "period": 5,
@@ -124,7 +132,11 @@
           "SM",
           "VG"
         ],
-        "display": "PE-II (SM, VG)"
+        "display": "PE-II (SM, VG)",
+        "options": [
+          "22ITE24 - UI and UX Design (SM)",
+          "22ITE62 - Soft Computing (VG)"
+        ]
       }
     ],
     "TUE": [
@@ -247,12 +259,12 @@
       },
       {
         "period": 7,
-        "subject": "FLAT^T",
+        "subject": "FLAT",
         "staff": [
           "KB",
           "TS"
         ],
-        "display": "FLAT^T (KB, TS)"
+        "display": "FLAT (KB, TS)"
       }
     ],
     "THU": [
@@ -336,9 +348,14 @@
         "period": 2,
         "subject": "TC",
         "staff": [
-          "MR2"
+          "MV",
+          "RMY"
         ],
-        "display": "TC (MR2)"
+        "display": "TC (MV / RMY)",
+        "options": [
+          "TC (MV)",
+          "TC (RMY)"
+        ]
       },
       {
         "period": 3,
@@ -393,11 +410,16 @@
       },
       {
         "period": 2,
-        "subject": "H1 / TC",
+        "subject": "H1/TC",
         "staff": [
-          "RE"
+          "RMY",
+          "ES"
         ],
-        "display": "H1 / TC (RE)"
+        "display": "H1/TC (RMY / ES)",
+        "options": [
+          "H1 (RMY)",
+          "TC (ES)"
+        ]
       },
       {
         "period": 3,
@@ -410,11 +432,16 @@
       },
       {
         "period": 4,
-        "subject": "H2 / TC",
+        "subject": "H2/TC",
         "staff": [
-          "KT"
+          "KB",
+          "TK"
         ],
-        "display": "H2 / TC (KT)"
+        "display": "H2/TC (KB / TK)",
+        "options": [
+          "H2 (KB)",
+          "TC (TK)"
+        ]
       },
       {
         "period": 5,
@@ -443,34 +470,27 @@
         ],
         "display": "COUN (TK, TN, KG)"
       }
-    ],
-    "SUN": []
+    ]
   },
   "staff_directory": {
-    "RM": "R.Menaka",
-    "TN": "T.Nithya",
-    "KB": "K.Baby",
-    "ES": "E.Sudha",
-    "TK": "T.Kokilavani",
-    "SM": "S.Mekala",
-    "VG": "V.Gomathi",
-    "MSMB": "M.Sharmila (MS)/BME",
-    "BDKB": "B.Dinesh Kumar (BD)/ECE",
-    "CKC": "C.Kanimozhi (CK)",
-    "RMY": "R.Mynavathi",
-    "PM": "P.Malar",
-    "MR": "M.Ramya",
-    "MK": "M.Kavitha",
-    "KNK": "K.Nevedha (KN)",
-    "TS": "T.Saranya",
-    "RMW": "R.Maheshwari",
-    "MV": "M.Vimala",
-    "KG": "K.Ganesh Kumar",
-    "MS": "MS",
-    "CK": "CK",
-    "KN": "KN",
-    "MR2": "MV/RMY",
-    "RE": "RMY / ES",
-    "KT": "KB / TK"
+    "TN": "Ms. T. Nithya",
+    "ES": "Ms. E. Sudha",
+    "TK": "Mr. T. Kokilavani",
+    "KB": "Ms. K. Baby",
+    "MS": "Mr. M. Sharmila",
+    "CK": "Ms. C. Kanimozhi",
+    "SM": "Ms. S. Mekala",
+    "VG": "Ms. V. Gomathi",
+    "RM": "Dr. R. Menaka",
+    "PM": "Ms. P. Malar",
+    "MR": "Ms. M. Ramya",
+    "RMW": "Ms. R. Maheshwari",
+    "KN": "Ms. K. Nevedha",
+    "TS": "Ms. T. Saranya",
+    "MK": "Dr. M. Kavitha",
+    "MV": "Ms. M. Vimala",
+    "RMY": "Dr. R. Mynavathi",
+    "KG": "Dr. K. Ganesh Kumar",
+    "BD": "Mr. B. Dinesh Kumar"
   }
 }

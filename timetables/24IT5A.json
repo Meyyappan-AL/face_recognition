@@ -2,7 +2,7 @@
   "class": "24IT5A",
   "hall": "102",
   "class_advisor": {
-    "name": "Ms.K.Baby",
+    "name": "Ms. K. Baby",
     "initials": "KB",
     "is_hod": false
   },
@@ -10,13 +10,13 @@
     {
       "period": 1,
       "label": "Hour 1",
-      "start": "9:00",
-      "end": "9:45"
+      "start": "09:00",
+      "end": "09:45"
     },
     {
       "period": 2,
       "label": "Hour 2",
-      "start": "9:45",
+      "start": "09:45",
       "end": "10:35"
     },
     {
@@ -34,20 +34,20 @@
     {
       "period": 5,
       "label": "Hour 5",
-      "start": "1:20",
-      "end": "2:15"
+      "start": "13:20",
+      "end": "14:15"
     },
     {
       "period": 6,
       "label": "Hour 6",
-      "start": "2:15",
-      "end": "3:10"
+      "start": "14:15",
+      "end": "15:10"
     },
     {
       "period": 7,
       "label": "Hour 7",
-      "start": "3:20",
-      "end": "4:15"
+      "start": "15:20",
+      "end": "16:15"
     }
   ],
   "breaks": [
@@ -70,6 +70,39 @@
     "MON": [
       {
         "period": 1,
+        "subject": "CN",
+        "staff": [
+          "TN"
+        ],
+        "display": "CN (TN)"
+      },
+      {
+        "period": 2,
+        "subject": "OE-I",
+        "staff": [
+          "MS"
+        ],
+        "display": "OE-I (MS)",
+        "options": [
+          "22BMO01 - Biometric Systems and their Applications (MS/BME)",
+          "22GEO01 - NCC Studies - I (BD/ECE)"
+        ]
+      },
+      {
+        "period": 3,
+        "subject": "PE-I",
+        "staff": [
+          "ES",
+          "TK"
+        ],
+        "display": "PE-I (ES, TK)",
+        "options": [
+          "22ITE22 - Service Oriented Architecture (ES)",
+          "22ITE61 - Knowledge Engineering (TK)"
+        ]
+      },
+      {
+        "period": 4,
         "subject": "FLAT",
         "staff": [
           "KB"
@@ -77,75 +110,33 @@
         "display": "FLAT (KB)"
       },
       {
-        "period": 2,
-        "subject": "PE-I",
-        "staff": [
-          "ES",
-          "TK"
-        ],
-        "display": "PE-I (ES, TK)"
-      },
-      {
-        "period": 3,
-        "subject": "FSWD",
-        "staff": [
-          "DS"
-        ],
-        "display": "FSWD (DS)"
-      },
-      {
-        "period": 4,
-        "subject": "OE-I",
-        "staff": [
-          "SR"
-        ],
-        "display": "OE-I (SR)"
-      },
-      {
         "period": 5,
-        "subject": "TC",
+        "subject": "ALR",
         "staff": [
-          "PM"
+          "CK"
         ],
-        "display": "TC (PM)"
+        "display": "ALR (CK)"
       },
       {
         "period": 6,
-        "subject": "TC",
+        "subject": "ALR",
         "staff": [
-          "CS"
+          "CK"
         ],
-        "display": "TC (CS)"
+        "display": "ALR (CK)"
       },
       {
         "period": 7,
-        "subject": "PE-II",
+        "subject": "FSWD",
         "staff": [
-          "SM",
-          "VG"
+          "RM"
         ],
-        "display": "PE-II (SM, VG)"
+        "display": "FSWD (RM)"
       }
     ],
     "TUE": [
       {
         "period": 1,
-        "subject": "FSWD",
-        "staff": [
-          "DS"
-        ],
-        "display": "FSWD (DS)"
-      },
-      {
-        "period": 2,
-        "subject": "CN",
-        "staff": [
-          "MK"
-        ],
-        "display": "CN (MK)"
-      },
-      {
-        "period": 3,
         "subject": "FLAT",
         "staff": [
           "KB"
@@ -153,111 +144,160 @@
         "display": "FLAT (KB)"
       },
       {
-        "period": 4,
-        "subject": "FSWD",
-        "staff": [
-          "DS"
-        ],
-        "display": "FSWD (DS)"
-      },
-      {
-        "period": 5,
-        "subject": "OE-I",
-        "staff": [
-          "SR"
-        ],
-        "display": "OE-I (SR)"
-      },
-      {
-        "period": 6,
+        "period": 2,
         "subject": "PE-II",
         "staff": [
           "SM",
           "VG"
         ],
-        "display": "PE-II (SM, VG)"
+        "display": "PE-II (SM, VG)",
+        "options": [
+          "22ITE24 - UI and UX Design (SM)",
+          "22ITE62 - Soft Computing (VG)"
+        ]
+      },
+      {
+        "period": 3,
+        "subject": "FSWD",
+        "staff": [
+          "RM"
+        ],
+        "display": "FSWD (RM)"
+      },
+      {
+        "period": 4,
+        "subject": "OE-I",
+        "staff": [
+          "MS"
+        ],
+        "display": "OE-I (MS)"
+      },
+      {
+        "period": 5,
+        "subject": "CN LAB",
+        "staff": [
+          "TN",
+          "SM",
+          "MK"
+        ],
+        "display": "CN LAB (TN, SM, MK)",
+        "is_lab": true
+      },
+      {
+        "period": 6,
+        "subject": "CN LAB",
+        "staff": [
+          "TN",
+          "SM",
+          "MK"
+        ],
+        "display": "CN LAB (TN, SM, MK)",
+        "is_lab": true
       },
       {
         "period": 7,
-        "subject": "FLAT^T",
+        "subject": "CN LAB",
         "staff": [
-          "KB",
-          "VL"
+          "TN",
+          "SM",
+          "MK"
         ],
-        "display": "FLAT^T (KB, VL)"
+        "display": "CN LAB (TN, SM, MK)",
+        "is_lab": true
       }
     ],
     "WED": [
       {
         "period": 1,
-        "subject": "PE-I",
+        "subject": "FSWD LAB",
         "staff": [
-          "ES",
-          "TK"
+          "RM",
+          "PM",
+          "MR"
         ],
-        "display": "PE-I (ES, TK)"
+        "display": "FSWD LAB (RM, PM, MR)",
+        "is_lab": true
       },
       {
         "period": 2,
-        "subject": "CN LAB",
+        "subject": "FSWD LAB",
         "staff": [
-          "MK",
-          "CS",
-          "AL"
+          "RM",
+          "PM",
+          "MR"
         ],
-        "display": "CN LAB (MK, CS, AL)",
+        "display": "FSWD LAB (RM, PM, MR)",
         "is_lab": true
       },
       {
         "period": 3,
-        "subject": "CN LAB",
+        "subject": "FSWD LAB",
         "staff": [
-          "MK",
-          "CS",
-          "AL"
+          "RM",
+          "PM",
+          "MR"
         ],
-        "display": "CN LAB (MK, CS, AL)",
+        "display": "FSWD LAB (RM, PM, MR)",
         "is_lab": true
       },
       {
         "period": 4,
-        "subject": "CN LAB",
+        "subject": "CN",
         "staff": [
-          "MK",
-          "CS",
-          "AL"
+          "TN"
         ],
-        "display": "CN LAB (MK, CS, AL)",
-        "is_lab": true
+        "display": "CN (TN)"
       },
       {
         "period": 5,
-        "subject": "FLAT",
+        "subject": "JT",
         "staff": [
-          "KB"
+          "KN"
         ],
-        "display": "FLAT (KB)"
+        "display": "JT (KN)"
       },
       {
         "period": 6,
-        "subject": "FSWD",
+        "subject": "JT",
         "staff": [
-          "DS"
+          "KN"
         ],
-        "display": "FSWD (DS)"
+        "display": "JT (KN)"
       },
       {
         "period": 7,
-        "subject": "CN",
+        "subject": "FLAT/TC",
         "staff": [
-          "MK"
+          "KB",
+          "RMW"
         ],
-        "display": "CN (MK)"
+        "display": "FLAT/TC (KB, RMW)",
+        "options": [
+          "FLAT (KB)",
+          "TC (RMW)"
+        ]
       }
     ],
     "THU": [
       {
         "period": 1,
+        "subject": "PE-I",
+        "staff": [
+          "ES",
+          "TK"
+        ],
+        "display": "PE-I (ES, TK)"
+      },
+      {
+        "period": 2,
+        "subject": "FSWD",
+        "staff": [
+          "RM"
+        ],
+        "display": "FSWD (RM)"
+      },
+      {
+        "period": 3,
         "subject": "PE-II",
         "staff": [
           "SM",
@@ -266,7 +306,15 @@
         "display": "PE-II (SM, VG)"
       },
       {
-        "period": 2,
+        "period": 4,
+        "subject": "CN",
+        "staff": [
+          "TN"
+        ],
+        "display": "CN (TN)"
+      },
+      {
+        "period": 5,
         "subject": "FLAT",
         "staff": [
           "KB"
@@ -274,133 +322,54 @@
         "display": "FLAT (KB)"
       },
       {
-        "period": 3,
-        "subject": "JT",
-        "staff": [
-          "KN"
-        ],
-        "display": "JT (KN)"
-      },
-      {
-        "period": 4,
-        "subject": "JT",
-        "staff": [
-          "KN"
-        ],
-        "display": "JT (KN)"
-      },
-      {
-        "period": 5,
-        "subject": "FSWD",
-        "staff": [
-          "DS"
-        ],
-        "display": "FSWD (DS)"
-      },
-      {
         "period": 6,
-        "subject": "OE-I",
+        "subject": "TC",
         "staff": [
-          "SR"
+          "MV",
+          "RMY"
         ],
-        "display": "OE-I (SR)"
+        "display": "TC (MV / RMY)",
+        "options": [
+          "TC (MV)",
+          "TC (RMY)"
+        ]
       },
       {
         "period": 7,
-        "subject": "TC",
+        "subject": "OE-I",
         "staff": [
-          "KR"
+          "MS"
         ],
-        "display": "TC (KR)"
+        "display": "OE-I (MS)"
       }
     ],
     "FRI": [
       {
         "period": 1,
-        "subject": "ALR",
+        "subject": "FSWD",
         "staff": [
-          "SR"
+          "RM"
         ],
-        "display": "ALR (SR)"
+        "display": "FSWD (RM)"
       },
       {
         "period": 2,
-        "subject": "ALR",
+        "subject": "CN",
         "staff": [
-          "SR"
+          "TN"
         ],
-        "display": "ALR (SR)"
+        "display": "CN (TN)"
       },
       {
         "period": 3,
-        "subject": "CN",
+        "subject": "OE-I",
         "staff": [
-          "MK"
+          "MS"
         ],
-        "display": "CN (MK)"
+        "display": "OE-I (MS)"
       },
       {
         "period": 4,
-        "subject": "PE-I",
-        "staff": [
-          "ES",
-          "TK"
-        ],
-        "display": "PE-I (ES, TK)"
-      },
-      {
-        "period": 5,
-        "subject": "FSWD LAB",
-        "staff": [
-          "DS",
-          "VG",
-          "VL"
-        ],
-        "display": "FSWD LAB (DS, VG, VL)",
-        "is_lab": true
-      },
-      {
-        "period": 6,
-        "subject": "FSWD LAB",
-        "staff": [
-          "DS",
-          "VG",
-          "VL"
-        ],
-        "display": "FSWD LAB (DS, VG, VL)",
-        "is_lab": true
-      },
-      {
-        "period": 7,
-        "subject": "FSWD LAB",
-        "staff": [
-          "DS",
-          "VG",
-          "VL"
-        ],
-        "display": "FSWD LAB (DS, VG, VL)",
-        "is_lab": true
-      }
-    ],
-    "SAT": [
-      {
-        "period": 1,
-        "subject": "CN",
-        "staff": [
-          "MK"
-        ],
-        "display": "CN (MK)"
-      },
-      {
-        "period": 2,
-        "subject": "H1 / TC",
-        "staff": [
-          "RD"
-        ],
-        "display": "H1 / TC (RD)"
-      },
-      {
-        "period": 3,
         "subject": "PE-II",
         "staff": [
           "SM",
@@ -409,15 +378,15 @@
         "display": "PE-II (SM, VG)"
       },
       {
-        "period": 4,
-        "subject": "H2 / TC",
+        "period": 5,
+        "subject": "FLAT",
         "staff": [
-          "KM"
+          "KB"
         ],
-        "display": "H2 / TC (KM)"
+        "display": "FLAT (KB)"
       },
       {
-        "period": 5,
+        "period": 6,
         "subject": "PE-I",
         "staff": [
           "ES",
@@ -426,49 +395,106 @@
         "display": "PE-I (ES, TK)"
       },
       {
-        "period": 6,
+        "period": 7,
+        "subject": "FSWD",
+        "staff": [
+          "RM"
+        ],
+        "display": "FSWD (RM)"
+      }
+    ],
+    "SAT": [
+      {
+        "period": 1,
         "subject": "OE-I",
         "staff": [
-          "SR"
+          "MS"
         ],
-        "display": "OE-I (SR)"
+        "display": "OE-I (MS)"
       },
       {
-        "period": 7,
+        "period": 2,
+        "subject": "PE-I",
+        "staff": [
+          "ES",
+          "TK"
+        ],
+        "display": "PE-I (ES, TK)"
+      },
+      {
+        "period": 3,
+        "subject": "H1/TC",
+        "staff": [
+          "RMY",
+          "ES"
+        ],
+        "display": "H1/TC (RMY / ES)",
+        "options": [
+          "H1 (RMY)",
+          "TC (ES)"
+        ]
+      },
+      {
+        "period": 4,
+        "subject": "PE-II",
+        "staff": [
+          "SM",
+          "VG"
+        ],
+        "display": "PE-II (SM, VG)"
+      },
+      {
+        "period": 5,
         "subject": "COUN",
         "staff": [
           "KB",
-          "RM",
-          "DS"
+          "TN",
+          "KG"
         ],
-        "display": "COUN (KB, RM, DS)"
+        "display": "COUN (KB, TN, KG)"
+      },
+      {
+        "period": 6,
+        "subject": "H2/TC",
+        "staff": [
+          "KB",
+          "TK"
+        ],
+        "display": "H2/TC (KB / TK)",
+        "options": [
+          "H2 (KB)",
+          "TC (TK)"
+        ]
+      },
+      {
+        "period": 7,
+        "subject": "TC",
+        "staff": [
+          "MV"
+        ],
+        "display": "TC (MV)"
       }
-    ],
-    "SUN": []
+    ]
   },
   "staff_directory": {
-    "DS": "D.Suganya",
-    "MK": "M. Kavitha",
-    "KB": "K.Baby",
-    "ES": "E.Sudha",
-    "TK": "T.Kokilavani",
-    "SM": "S.Mekala",
-    "VG": "V. Gomathi",
-    "SRSB": "S.Ramyashri (SR)/BME",
-    "SRS": "S.Ravichandran (SR)",
-    "RMY": "R.Mynavathi",
-    "VL": "V.Leela",
-    "CS": "C.Saravanan",
-    "AL": "A.Logeswaran",
-    "KNK": "K.Nevedha (KN)",
-    "PM": "P.Malar",
-    "KV": "K.Vanitha",
-    "MV": "M.Vimala",
-    "RM": "R.Menaka",
-    "SR": "SR",
-    "KN": "KN",
-    "KR": "KV/RMY",
-    "RD": "RMY / DS",
-    "KM": "KB / MV"
+    "RM": "Dr. R. Menaka",
+    "TN": "Ms. T. Nithya",
+    "KB": "Ms. K. Baby",
+    "ES": "Ms. E. Sudha",
+    "TK": "Mr. T. Kokilavani",
+    "SM": "Ms. S. Mekala",
+    "VG": "Ms. V. Gomathi",
+    "MS": "Mr. M. Sharmila",
+    "BD": "Mr. B. Dinesh Kumar",
+    "CK": "Ms. C. Kanimozhi",
+    "RMY": "Dr. R. Mynavathi",
+    "KN": "Ms. K. Nevedha",
+    "PM": "Ms. P. Malar",
+    "MR": "Ms. M. Ramya",
+    "MK": "Dr. M. Kavitha",
+    "MV": "Ms. M. Vimala",
+    "RMW": "Ms. R. Maheshwari",
+    "TS": "Ms. T. Saranya",
+    "KG": "Dr. K. Ganesh Kumar"
   }
 }
