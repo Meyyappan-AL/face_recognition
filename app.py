@@ -7554,6 +7554,7 @@ def api_analytics_insights():
     elif not is_admin_scope:
         code=(session.get('staff_code') or session.get('username') or '').strip()
         name=(session.get('display_name') or '').strip()
+        # staff: only sessions they handled/submitted (assigned periods)
         where.append("(upper(COALESCE(s.staff_code,''))=upper(?) OR upper(COALESCE(s.staff_name,''))=upper(?))")
         params += [code,name]
     wh=(' WHERE '+' AND '.join(where)) if where else ''

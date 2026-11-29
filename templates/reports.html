@@ -15,7 +15,7 @@
           </select>
           <select id="fSemester" class="form-select form-select-sm" style="width:auto" title="Semester">
             <option value="">All time</option>
-            {% for s in semesters %}<option value="{{ s.id }}" data-sem-no="{{ s.sem_no or '' }}" data-batch="{{ s.batch_start_year or '' }}" {% if s.id==current_semester_id %}selected{% endif %}>Sem {{ s.sem_no or '?' }} | {{ s.label }}{% if s.start_date %} | {{ s.start_date }}{% endif %}{% if s.end_date %} to {{ s.end_date }}{% endif %}</option>{% endfor %}
+            {% for s in semesters %}<option value="{{ s.id }}" data-sem-no="{{ s.sem_no or '' }}" data-batch="{{ s.batch_start_year or '' }}" {% if s.id==current_semester_id %}selected{% endif %}>{{ s.label }}{% if s.start_date %} | {{ s.start_date }}{% endif %}{% if s.end_date %} to {{ s.end_date }}{% endif %}</option>{% endfor %}
           </select>
           <select id="fClass" class="form-select form-select-sm" style="width:auto"><option value="">All classes</option>{% for c in classes %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select>
           <input type="date" id="fFrom" class="form-control form-control-sm" style="width:auto" title="From">
