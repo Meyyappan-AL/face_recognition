@@ -80,22 +80,14 @@
             <button id="refreshDash" class="btn btn-outline-primary btn-sm">Refresh</button>
           </div>
         </div>
+        <div class="alert alert-light border py-2 small mb-2">Detailed attendance metrics moved to <a href="/student/attendance_summary" class="fw-semibold">Attendance Summary</a>.</div>
         <div class="row g-2">
-          <div class="col-6 col-md-4 col-xl-2"><div class="card p-2 h-100 metric-card"><div class="label">Semester</div><div class="value" style="font-size:.9rem" id="mSemester">-</div><div class="sub" id="mSemesterSub">selected period</div></div></div>
-          <div class="col-6 col-md-4 col-xl-2"><div class="card p-2 h-100 metric-card"><div class="label">Working Days</div><div class="value" id="mWork">-</div><div class="sub">till date</div><button class="btn btn-link btn-sm p-0 mt-1 detail-btn" data-detail="days">View Full Details</button></div></div>
-          <div class="col-6 col-md-4 col-xl-2"><div class="card p-2 h-100 metric-card"><div class="label">Days Present</div><div class="value text-success" id="mPresent">-</div><div class="sub">Present / Late / OD / ML</div><button class="btn btn-link btn-sm p-0 mt-1 detail-btn" data-detail="days">View Full Details</button></div></div>
-          <div class="col-6 col-md-4 col-xl-2"><div class="card p-2 h-100 metric-card"><div class="label">Days Absent</div><div class="value text-danger" id="mAbsent">-</div><div class="sub">Absent and N counted</div><button class="btn btn-link btn-sm p-0 mt-1 detail-btn" data-detail="days">View Full Details</button></div></div>
-          <div class="col-6 col-md-4 col-xl-2"><div class="card p-2 h-100 metric-card"><div class="label">Overall %</div><div class="value" id="mPct">-</div><div class="sub"><span id="mMarked">0</span> of <span id="mScheduled">0</span> periods</div><button class="btn btn-link btn-sm p-0 mt-1 detail-btn" data-detail="overall">View Full Details</button></div></div>
-          <div class="col-6 col-md-4 col-xl-2"><div class="card p-2 h-100 metric-card"><div class="label">Hour / Period</div><div class="value" style="font-size:1rem" id="mHour">-</div><div class="sub"><span id="mAbsentP">0</span> absent, <span id="mNotMarked">0</span> unmarked</div><button class="btn btn-link btn-sm p-0 mt-1 detail-btn" data-detail="hours">View Full Details</button></div></div>
-          <div class="col-6 col-md-4 col-xl-2"><div class="card p-2 h-100 metric-card"><div class="label">OD / Late / ML</div><div class="value" style="font-size:1rem"><span id="mOd">0</span> OD / <span id="mLate">0</span> L / <span id="mMl">0</span> ML</div><div class="sub">credited statuses</div><button class="btn btn-link btn-sm p-0 mt-1 detail-btn" data-detail="od_ml">View Full Details</button></div></div>
+          <div class="col-12 col-lg-4"><div class="card p-2 h-100 bg-light border-0"><div class="label small fw-bold text-uppercase text-muted">Today's Classes</div><div id="todayClasses" class="small">No classes listed for today.</div></div></div>
+          <div class="col-12 col-lg-4"><div class="card p-2 h-100 bg-light border-0"><div class="label small fw-bold text-uppercase text-muted">Next Class Day</div><div id="nextClass" class="small">No upcoming class day found.</div></div></div>
+          <div class="col-12 col-lg-4"><div class="card p-2 h-100 bg-light border-0"><div class="label small fw-bold text-uppercase text-muted">Attendance Summary</div><div class="small">View Overall %, days, hour/period, OD/Late/Medical Leave and details on a separate page.</div><a href="/student/attendance_summary" class="btn btn-primary btn-sm mt-2">Open Attendance Summary</a></div></div>
         </div>
         <div class="muted-help mt-2" id="overviewDetail"></div>
         <div class="alert alert-light border py-2 small mt-2 mb-0" id="attQuote"></div>
-        <div class="row g-2 mt-2">
-          <div class="col-12 col-lg-4"><div class="card p-2 h-100 bg-light border-0"><div class="label small fw-bold text-uppercase text-muted">Goal Calculator</div><div class="d-flex align-items-center gap-2 my-1"><span class="small">Target</span><input id="goalTarget" type="number" min="1" max="100" step="1" class="form-control form-control-sm" style="width:80px" value="75"><span class="small">%</span></div><div id="goalResult" class="small">Set a target percentage to see how many periods you can still miss.</div></div></div>
-          <div class="col-12 col-lg-4"><div class="card p-2 h-100 bg-light border-0"><div class="label small fw-bold text-uppercase text-muted">Today's Classes</div><div id="todayClasses" class="small">No classes listed for today.</div></div></div>
-          <div class="col-12 col-lg-4"><div class="card p-2 h-100 bg-light border-0"><div class="label small fw-bold text-uppercase text-muted">Next Class Day</div><div id="nextClass" class="small">No upcoming class day found.</div></div></div>
-        </div>
         <div class="mt-3">
           <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
             <h5 class="section-title">Monthly Attendance Heatmap</h5>
@@ -202,37 +194,6 @@
 </div>
 
 
-<!-- Details Modal -->
-<div class="modal fade" id="detailModal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-    <div class="modal-content">
-      <div class="modal-header"><h5 class="modal-title" id="detailTitle">Details</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
-      <div class="modal-body"><div class="table-responsive"><table class="table table-sm table-bordered mb-0"><thead><tr><th>Date</th><th>Period</th><th>Subject</th><th>Staff</th><th>Status</th></tr></thead><tbody id="detailBody"><tr><td colspan="5" class="text-muted small">No data.</td></tr></tbody></table></div></div>
-      <div class="modal-footer"><button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button></div>
-    </div>
-  </div>
-</div>
-
-<!-- Notifications Modal -->
-<div class="modal fade" id="notifModal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-    <div class="modal-content">
-      <div class="modal-header"><h5 class="modal-title">Attendance Alerts</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
-      <div class="modal-body">
-        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-          <div class="small text-muted">In-app alerts are always shown. Email/SMS/push depend on admin configuration.</div>
-          <div class="d-flex gap-2">
-            <button id="markAllReadBtn" class="btn btn-outline-secondary btn-sm" type="button">Mark all read</button>
-            <button id="enablePushBtn" class="btn btn-outline-primary btn-sm" type="button">Enable push alerts</button>
-          </div>
-        </div>
-        <div id="pushStatus" class="alert alert-light border py-2 small d-none"></div>
-        <div id="notifList" class="small"><div class="text-muted">Loading...</div></div>
-      </div>
-      <div class="modal-footer"><small class="text-muted me-auto">Source: /student_notifications and /api/student/alerts.</small><button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button></div>
-    </div>
-  </div>
-</div>
 {% endblock %}
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/student_dashboard.js') }}"></script>

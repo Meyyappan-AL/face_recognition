@@ -1,0 +1,72 @@
+document.addEventListener('DOMContentLoaded',()=>{
+  const $=id=>document.getElementById(id);
+  const esc=s=>(s??'').toString().replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  const msg=(t,c='text-muted')=>{const e=$('sumMsg'); if(e){e.className='small mb-2 '+c; e.textContent=t;}};
+  let selectedSemester=null,lastOverview=null,detailData={days:[],overall:[],od_ml:[]};
+  function fmtDate(iso){ if(!iso) return '-'; const d=new Date(iso+'T00:00:00'); if(isNaN(d)) return iso; return d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}); }
+  function renderGoal(o){
+    const el=$('goalResult'), targetEl=$('goalTarget'); if(!el||!targetEl) return;
+    const target=Math.max(0,Math.min(100,Number(targetEl.value)||0));
+    const attended=Number(o.present_periods||0)+Number(o.late_periods||0)+Number(o.od_periods||0)+Number(o.medical_periods||0);
+    const total=Number(o.total_periods_marked||0);
+    if(!target||!total){el.textContent='Not enough marked periods yet for a goal estimate.';return;}
+    const pct=(attended*100/total);
+    if(pct>=target){ const canMiss=Math.max(0,Math.floor(attended*100/target)-total); el.innerHTML=`You are at <strong>${pct.toFixed(2)}%</strong>. You can miss up to <strong>${canMiss}</strong> more counted period(s) and stay at/above <strong>${target}%</strong>.`; }
+    else if(target>=100){ el.innerHTML=`You are at <strong>${pct.toFixed(2)}%</strong>. Attend all remaining counted periods to reach <strong>100%</strong>.`; }
+    else { const need=Math.ceil((target*total-100*attended)/(100-target)); el.innerHTML=`You are at <strong>${pct.toFixed(2)}%</strong>. Attend the next <strong>${Math.max(0,need)}</strong> counted period(s) consecutively to reach <strong>${target}%</strong>.`; }
+  }
+  function openDetail(kind){
+    const titles={days:'Day-wise Details',overall:'Period-wise Details',od_ml:'OD / Late / Medical Leave Details'};
+    const rows=(detailData&&detailData[kind])||[];
+    $('detailTitle').textContent=titles[kind]||'Details';
+    $('detailBody').innerHTML = rows.length ? rows.map(r=>`<tr><td>${esc(fmtDate(r.date)||r.date||'-')}</td><td>${esc(r.period??'-')}</td><td>${esc(r.subject||'-')}</td><td>${esc(r.staff||'-')}</td><td>${esc(r.status||'-')}</td></tr>`).join('') : '<tr><td colspan="5" class="text-muted small">No data available.</td></tr>';
+    bootstrap.Modal.getOrCreateInstance($('detailModal')).show();
+  }
+  document.addEventListener('click',e=>{const b=e.target.closest('.detail-btn'); if(!b) return; e.preventDefault(); openDetail(b.dataset.detail);});
+
+  async function load(semesterId){
+    const target=(semesterId===undefined?selectedSemester:semesterId); msg('Loading...');
+    try{
+      const sel=$('semSelect'), opt=sel?.selectedOptions?.[0];
+      const semNo=opt?.getAttribute('data-sem-no')||'', batch=opt?.getAttribute('data-batch')||'';
+      const params=new URLSearchParams(); if(semNo) params.set('sem_no',semNo); if(batch) params.set('batch_start_year',batch); if(!semNo && target) params.set('semester_id',target);
+      const qs=params.toString()?('?'+params.toString()):'';
+      const r=await fetch('/api/student/dashboard'+qs,{credentials:'same-origin'});
+      const d=await r.json().catch(()=>({}));
+      if(!r.ok||!d.ok){msg(d.error||'Failed to load.','text-danger'); return;}
+      render(d); msg('');
+    }catch(e){console.error(e); msg('Load error: '+(e.message||e),'text-danger');}
+  }
+
+  function render(d){
+    const o=d.overview||{}; lastOverview=o; selectedSemester=o.semester_id||selectedSemester;
+    const range=`${fmtDate(o.from)} - ${fmtDate(o.to)}${o.is_current?' (ongoing)':''}`;
+    $('summaryRange').textContent=`${o.semester_label||'Semester'} | ${range}`;
+    $('mWork').textContent=o.working_days_till_date ?? o.working_days ?? 0;
+    $('mPresent').textContent=o.days_present ?? 0;
+    $('mAbsent').textContent=o.days_absent ?? 0;
+    $('mPct').textContent=(o.attendance_percentage ?? 0)+'%';
+    $('mMarked').textContent=o.total_periods_marked ?? 0;
+    $('mScheduled').textContent=o.scheduled_periods ?? 0;
+    $('mOd').textContent=o.od_periods ?? 0;
+    $('mLate').textContent=o.late_periods ?? 0;
+    $('mMl').textContent=o.medical_periods ?? 0;
+    $('mAbsentP').textContent=o.absent_periods ?? 0;
+    $('mNotMarked').textContent=o.unmarked_periods ?? 0;
+    $('mHour').textContent=`${o.total_periods_marked??0}/${o.scheduled_periods??0}`;
+    $('overviewDetail').textContent=`Overall % uses marked periods only (Present+Late+OD+Medical Leave / marked counted periods). Unmarked (-) and future/not-due are excluded. Days till date: ${o.days_present??0} present, ${o.days_absent??0} absent, ${o.days_unmarked??0} unmarked. Periods: ${o.present_periods??0} present, ${o.late_periods??0} late, ${o.od_periods??0} OD, ${o.medical_periods??0} Medical Leave (ML), ${o.absent_periods??0} absent/N, ${o.unmarked_periods??0} unmarked.`;
+    const warn=$('pctWarning'); const pct=Number(o.attendance_percentage??0), threshold=Number(o.threshold??75);
+    if((o.total_periods_marked||0)>0 && pct<threshold){ warn.classList.remove('d-none'); warn.innerHTML=`<strong>Attendance warning:</strong> ${pct}% is below required ${threshold}%.`; }
+    else warn.classList.add('d-none');
+    const targetEl=$('goalTarget'); if(targetEl && !targetEl.dataset.touched) targetEl.value=String(o.threshold??75);
+    renderGoal(o);
+    detailData=d.details || {days:[],overall:[],od_ml:[]};
+    const sel=$('semSelect');
+    if(sel){ const opts=d.semesters||[]; if(sel.dataset.sig!==JSON.stringify(opts.map(x=>x.id))){ sel.innerHTML=opts.map(s=>`<option value="${s.id}" data-sem-no="${s.sem_no||''}" data-batch="${s.batch_start_year||''}">${esc(s.label||('Sem '+(s.sem_no||'?')))}${s.is_current||s.status==='current'?' (current)':''}</option>`).join(''); sel.dataset.sig=JSON.stringify(opts.map(x=>x.id)); } if(o.semester_id) sel.value=String(o.semester_id); }
+  }
+
+  $('refreshBtn')?.addEventListener('click',()=>load());
+  $('semSelect')?.addEventListener('change',()=>load(null));
+  $('goalTarget')?.addEventListener('input',()=>{ $('goalTarget').dataset.touched='1'; if(lastOverview) renderGoal(lastOverview); });
+  load();
+});

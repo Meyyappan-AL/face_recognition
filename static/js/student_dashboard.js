@@ -6,7 +6,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   let selectedSemester = null;
   let lastOverview = null;
-  let todayIst = ''; let detailData = {days:[],hours:[],od_ml:[],overall:[]};
+  let todayIst = '';
 
   function stClass(st){
     if (st==='Present') return 'st-Present';
@@ -106,14 +106,6 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   
-  function openDetail(kind){
-    const titles={days:'Day-wise Details',hours:'Hour/Period Details',od_ml:'OD / Late / Medical Leave Details',overall:'Overall Period Details'};
-    const rows=(detailData&&detailData[kind])||[];
-    $('detailTitle').textContent=titles[kind]||'Details';
-    $('detailBody').innerHTML = rows.length ? rows.map(r=>`<tr><td>${esc(fmtDate(r.date)||r.date||'-')}</td><td>${esc(r.period??'-')}</td><td>${esc(r.subject||'-')}</td><td>${esc(r.staff||'-')}</td><td>${esc(r.status||'-')}</td></tr>`).join('') : '<tr><td colspan="5" class="text-muted small">No data available.</td></tr>';
-    bootstrap.Modal.getOrCreateInstance($('detailModal')).show();
-  }
-  document.addEventListener('click',e=>{ const b=e.target.closest('.detail-btn'); if(!b) return; e.preventDefault(); openDetail(b.dataset.detail); });
   async function loadDashboard(semesterId){
     const target=(semesterId===undefined? selectedSemester : semesterId);
     msg('Loading dashboard...');
@@ -141,40 +133,12 @@ document.addEventListener('DOMContentLoaded', () => {
     selectedSemester = o.semester_id || selectedSemester;
     const range = `${fmtDate(o.from)} - ${fmtDate(o.to)}${o.is_current? ' (ongoing)':''}`;
     $('overviewRange').textContent = `${o.semester_label||'Semester'} | ${range}`;
-    $('mSemester').textContent = o.semester_label || '-';
-    if($('mSemesterSub')) $('mSemesterSub').textContent = range;
-    $('mWork').textContent = o.working_days_till_date ?? o.working_days ?? 0;
-    $('mPresent').textContent = o.days_present ?? 0;
-    $('mAbsent').textContent = o.days_absent ?? 0;
-    $('mPct').textContent = (o.attendance_percentage ?? 0) + '%';
-    $('mMarked').textContent = o.total_periods_marked ?? 0;
-    $('mScheduled').textContent = o.scheduled_periods ?? 0;
-    $('mOd').textContent = o.od_periods ?? 0;
-    $('mLate').textContent = o.late_periods ?? 0;
-    if($('mMl')) $('mMl').textContent = o.medical_periods ?? 0;
-    $('mAbsentP').textContent = o.absent_periods ?? 0;
-    $('mNotMarked').textContent = o.unmarked_periods ?? 0;
-    if($('mHour')) $('mHour').textContent = `${o.total_periods_marked??0}/${o.scheduled_periods??0}`;
-    if($('overviewDetail')){
-      $('overviewDetail').textContent = `Days till date: ${o.days_present??0} present, ${o.days_absent??0} absent, ${o.days_unmarked??0} unmarked. Periods: ${o.present_periods??0} present, ${o.late_periods??0} late, ${o.od_periods??0} OD, ${o.medical_periods??0} medical, ${o.absent_periods??0} absent (${o.n_periods??0} N), ${o.unmarked_periods??0} unmarked (excluded), ${o.not_marked_future_periods??0} future/not due.`;
-    }
+    if($('overviewDetail')) $('overviewDetail').textContent = `Selected semester: ${o.semester_label||'Semester'} (${fmtDate(o.from)} - ${fmtDate(o.to)}). Detailed metrics and views are on Attendance Summary.`;
     if($('attQuote')) $('attQuote').textContent = o.quote || '';
-    const targetEl=$('goalTarget');
-    if(targetEl && !targetEl.dataset.touched) targetEl.value=String(o.threshold??75);
-    renderGoal(o);
-    const warn=$('pctWarning');
-    if(warn){
-      const pct=Number(o.attendance_percentage??0), threshold=Number(o.threshold??75);
-      if((o.total_periods_marked||0)>0 && pct<threshold){
-        warn.classList.remove('d-none');
-        warn.innerHTML=`<strong>Attendance warning:</strong> your overall attendance is <strong>${pct}%</strong>, below the required <strong>${threshold}%</strong>. Meet your class advisor and review the goal calculator.`;
-      } else warn.classList.add('d-none');
-    }
 
     renderToday(d.today_classes||[], d.next_class||null);
     renderHeatmap(d.grid||[]);
     renderSubjects(d.subjects||[]);
-    detailData = d.details || {days:[],hours:[],od_ml:[],overall:[]};
 
     // semester selector
     const sel=$('semSelect');

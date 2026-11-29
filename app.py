@@ -1256,6 +1256,16 @@ def student_dashboard():
                 "student_role":profile.get('student_role','')}
     return render_template('student_dashboard.html', student_info=info, user=_current_user())
 
+@app.route('/student/attendance_summary')
+@student_required
+def student_attendance_summary():
+    student = _resolve_student_for_user(); info=None
+    if student:
+        profile = _student_profile_dict(student[0]) or {}
+        info = {"id":student[0],"name":student[1],"roll":student[2],"class":student[3],"section":student[4],"reg_no":student[5],"dob":student[7] if len(student)>7 else None,
+                "student_role":profile.get('student_role','')}
+    return render_template('student_attendance_summary.html', student_info=info, user=_current_user())
+
 @app.route('/mark_attendance')
 @staff_required
 def mark_attendance_page():
