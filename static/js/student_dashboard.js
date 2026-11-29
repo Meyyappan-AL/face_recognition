@@ -398,7 +398,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('semSelect')?.addEventListener('change', e=>{ selectedSemester=e.target.value; loadDashboard(selectedSemester); });
   $('goalTarget')?.addEventListener('input', e=>{ e.target.dataset.touched='1'; renderGoal(lastOverview||{}); });
   $('refreshDash')?.addEventListener('click', ()=>{ loadDashboard(); loadNotifications(); });
-  $('ttSemSelect')?.addEventListener('change', async ()=>{ await loadTTVersions($('ttSemSelect').value, (lastOverview?.class||window.__sdClass||'')); await renderTimetableBySelection(); });
+  $('ttSemSelect')?.addEventListener('change', async ()=>{ await loadTTVersions($('ttSemSelect').value, (lastOverview?.class_name||lastOverview?.class||window.__sdClass||'')); await renderTimetableBySelection(); });
   $('ttVerSelect')?.addEventListener('change', ()=>renderTimetableBySelection());
   loadDashboard(); loadNotifications();
 });
