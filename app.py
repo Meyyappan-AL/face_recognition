@@ -7666,6 +7666,35 @@ def api_analytics_insights():
     for it in filtered:
         sk=(it.get('subject') or 'Unspecified').strip()
         if sk in subject_map: _analytics_add(subject_map[sk]['metrics'],it)
+    # include timetable-assigned rows for advisor/staff scope
+    try:
+        scope_classes=[]
+        if is_advisor and advisor_class: scope_classes=[advisor_class]
+        elif not is_admin_scope:
+            scope_classes=sorted({(it.get('class_name') or '').strip() for it in filtered if (it.get('class_name') or '').strip()})
+        for sc in scope_classes:
+            tt=load_timetable(sc) or {}
+            staff_dir=tt.get('staff_directory') or {}
+            for day,cells in (tt.get('schedule') or {}).items():
+                for cell in (cells or []):
+                    subj=(cell.get('display') or cell.get('subject') or '').strip()
+                    if subj and subj not in subject_map:
+                        subject_map[subj]={'key':subj,'label':subj,'sub':'Subject','metrics':_analytics_blank()}
+                    for code in (cell.get('staff') or []):
+                        code=(code or '').strip(); 
+                        if not code: continue
+                        if (not is_admin_scope) and (not is_advisor):
+                            me=(session.get('staff_code') or session.get('username') or '').strip().upper()
+                            if code.upper()!=me: continue
+                        skey=code
+                        if skey not in staff_buckets:
+                            sname=(staff_dir.get(code) or code)
+                            staff_buckets[skey]={'key':skey,'label':sname,'sub':code,'staff_code':code,'staff_name':sname,'metrics':_analytics_blank()}
+                    for opt in (cell.get('options') or []):
+                        osub=(opt or '').strip()
+                        if osub and osub not in subject_map:
+                            subject_map[osub]={'key':osub,'label':osub,'sub':'Subject','metrics':_analytics_blank()}
+    except Exception: pass
     subject_rows=[dict(v, **(_analytics_finalize(v['metrics']))) for v in subject_map.values()]
     for row in subject_rows: row.pop('metrics',None)
     compare_rows=[]
