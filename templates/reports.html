@@ -24,7 +24,7 @@
           <select id="fSubject" class="form-select form-select-sm" style="width:auto"><option value="">All subjects</option></select>
           <input type="date" id="fFrom" class="form-control form-control-sm" style="width:auto" title="From">
           <input type="date" id="fTo" class="form-control form-control-sm" style="width:auto" title="To">
-          <select id="fAbsence" class="form-select form-select-sm" style="width:auto" title="Absence filter">
+          <select id="fAbsence" class="form-select form-select-sm" style="width:auto" title="Absence filter affects rows/charts; baseline KPIs stay scoped">
             <option value="any">Any absence day</option>
             <option value="full_day">Full-day absent only</option>
             <option value="partial_day">Partial-day absent only</option>
@@ -34,13 +34,14 @@
           <button id="applyBtn" class="btn btn-primary btn-sm">Apply</button>
         </div>
       </div>
+      <div class="small text-muted mb-1">KPI cards are baseline scoped; comparison/chart/table rows follow active filters.</div>
       <div class="row g-2 no-print">
-        <div class="col-6 col-md-2"><div class="card erp-card p-2 erp-kpi"><div class="label">Students</div><div class="value" id="kStudents">-</div><div class="sub">in filter</div></div></div>
-        <div class="col-6 col-md-2"><div class="card erp-card p-2 erp-kpi"><div class="label">Attendance</div><div class="value" id="kPct">-</div><div class="sub">credited %</div></div></div>
-        <div class="col-6 col-md-2"><div class="card erp-card p-2 erp-kpi"><div class="label">Defaulters</div><div class="value text-danger" id="kDefaulters">-</div><div class="sub">&lt; <span id="kThreshold">75</span>%</div></div></div>
-        <div class="col-6 col-md-2"><div class="card erp-card p-2 erp-kpi"><div class="label">Absent periods</div><div class="value text-danger" id="kAbsent">-</div><div class="sub">matching filter</div></div></div>
-        <div class="col-6 col-md-2"><div class="card erp-card p-2 erp-kpi"><div class="label">Absent hours</div><div class="value text-danger" id="kAbsentHours">-</div><div class="sub">using slot duration</div></div></div>
-        <div class="col-6 col-md-2"><div class="card erp-card p-2 erp-kpi"><div class="label">OD / Late / Medical</div><div class="value" id="kMix">-</div><div class="sub">credited statuses</div></div></div>
+        <div class="col-6 col-md-2"><div class="card erp-card p-2 erp-kpi"><div class="label">Students</div><div class="value" id="kStudents">-</div><div class="sub">filtered rows</div></div></div>
+        <div class="col-6 col-md-2"><div class="card erp-card p-2 erp-kpi"><div class="label">Attendance %</div><div class="value" id="kPct">-</div><div class="sub">baseline scoped</div></div></div>
+        <div class="col-6 col-md-2"><div class="card erp-card p-2 erp-kpi"><div class="label">Defaulters</div><div class="value text-danger" id="kDefaulters">-</div><div class="sub">&lt; <span id="kThreshold">75</span>% filtered</div></div></div>
+        <div class="col-6 col-md-2"><div class="card erp-card p-2 erp-kpi"><div class="label">Absent periods</div><div class="value text-danger" id="kAbsent">-</div><div class="sub">baseline scoped</div></div></div>
+        <div class="col-6 col-md-2"><div class="card erp-card p-2 erp-kpi"><div class="label">Absent hours</div><div class="value text-danger" id="kAbsentHours">-</div><div class="sub">baseline scoped</div></div></div>
+        <div class="col-6 col-md-2"><div class="card erp-card p-2 erp-kpi"><div class="label">OD / Late / Medical</div><div class="value" id="kMix">-</div><div class="sub">baseline scoped</div></div></div>
       </div>
       <div class="d-flex gap-2 flex-wrap mt-2 no-print">
         <a id="periodAllLink" class="btn btn-outline-primary btn-sm" href="/download_period_csv?period=all">Export filtered CSV</a>
@@ -64,7 +65,7 @@
       <div class="col-12 col-lg-8">
         <div class="card erp-card p-3 h-100">
           <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-            <div><h5 class="erp-section-title mb-0">Comparison</h5><div class="erp-muted">Percentage uses Present + Late + OD + Medical; A includes Absent and N, and unmarked (-) rows are excluded.</div></div>
+            <div><h5 class="erp-section-title mb-0">Comparison</h5><div class="erp-muted">Baseline KPI cards use scoped rows before absence/entity filters. Chart/table rows reflect active filters. Percentage uses Present + Late + OD + Medical; A includes Absent and N; unmarked (-) excluded.</div></div>
             <select id="fCompare" class="form-select form-select-sm" style="width:auto">
               <option value="class">Class vs class</option>
               <option value="student">Student vs student</option>
@@ -226,7 +227,10 @@
       $('kAbsent').textContent=Number(t.absent||0);
       $('kAbsentHours').textContent=Number(t.absent_hours||0);
       $('kMix').textContent=`${Number(t.od||0)} / ${Number(t.late||0)} / ${Number(t.medical||0)}`;
-      $('tableDefCount').textContent=defaulters.length+' defaulters';
+      $('kStudents').title='Count from active filtered comparison rows';
+      $('kPct').title='Baseline scoped KPI before absence/entity filters';
+      $('kDefaulters').title='Count from active filtered comparison rows';
+      $('tableDefCount').textContent=defaulters.length+' defaulters (filtered rows)';
       drawStatus(t);
       renderComparison((ins.comparison||{}).rows||[]);
       renderStudents();
