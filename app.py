@@ -5896,8 +5896,11 @@ def api_student_dashboard():
         elif day_counted>0: day_status='Absent'
         elif day_unmarked: day_status='Unmarked'
         day_detail.append({'date':g.get('date'),'period':'All','subject':'-','staff':'-','status':day_status,'credited':day_credited,'counted':day_counted})
-    working_days=sum(1 for g in grid if any(_is_attendance_counted((g['periods'].get(str(p)) or {}).get('status')) for p in range(1,8)))
-    days_present_n=len(days_present); days_absent=max(0, working_days-days_present_n)
+    working_days=sum(1 for g in grid if int(g.get('scheduled_periods') or 0)>0)
+    days_present_n=sum(1 for g in day_detail if (g.get('status')=='Present'))
+    days_absent_n=sum(1 for g in day_detail if (g.get('status')=='Absent'))
+    days_unmarked_n=sum(1 for g in day_detail if (g.get('status')=='Unmarked'))
+    days_absent=days_absent_n
     total_marked=present_p2+late_p2+od_p2+medical_p2+absent_p2; attended=present_p2+late_p2+od_p2+medical_p2
     pct=round((attended/total_marked*100),2) if total_marked else 0.0
     try:
@@ -5941,7 +5944,7 @@ def api_student_dashboard():
     else: attendance_quote='Attendance needs attention. Prioritize upcoming classes and consult your advisor.'
     overview={'semester_id':sem_meta.get('id'),'semester_label':sem_meta.get('label') or 'Semester','semester_name':sem_meta.get('label') or 'Semester',
               'is_current':int(sem_meta.get('is_current') or 0),'from':sem_meta.get('from'),'to':sem_meta.get('to'),
-              'working_days':working_days,'working_days_till_date':working_days,'days_present':days_present_n,'days_absent':days_absent,
+              'working_days':working_days,'working_days_till_date':working_days,'days_present':days_present_n,'days_absent':days_absent,'days_unmarked':days_unmarked_n,
               'scheduled_periods':scheduled_periods,'total_periods_marked':total_marked,'not_marked_periods':unmarked_p2+not_marked_future_p2,
               'not_marked_future_periods':not_marked_future_p2,
                'present_periods':present_p2,'late_periods':late_p2,'od_periods':od_p2,'medical_periods':medical_p2,
