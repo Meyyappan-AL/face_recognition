@@ -57,12 +57,14 @@ Batch-semester redesign (Phases 1-5) is implemented: batches 2023-27/2024-28/202
   - Records and reports
   - Webcam/video face attendance
 - Manual attendance supports class, date, period 1-7, statuses Present/Absent/N/OD/Late/Medical Leave, plus `-` to reset a period to unmarked.
-- OD workflow supports submission, advisor/HOD review, proof, expiry, cancellation/reversal, and student history.
+- OD workflow supports submission, advisor/HOD review, proof, expiry, cancellation/reversal, and student history. OD/Medical review pages and APIs are accessible to admin/HOD/advisor; plain staff are blocked/hidden; students keep submission/history access.
 - Medical leave workflow supports mandatory certificates, advisor then HOD review, automatic attendance crediting, HOD cancellation/reversal, student cancellation, review/history views, and contact-only advisor coordination (no online notifications).
-- Student dashboard analytics now include a threshold warning, goal calculator, monthly heatmap, subject/elective breakdown, today/next class, and CSV export; `Medical Leave` is credited like Present/Late/OD.
+- Student dashboard analytics now include a threshold warning, goal calculator, monthly heatmap, subject/elective breakdown, today/next class; student Export CSV removed by product decision. `Medical Leave` is credited like Present/Late/OD.
 - Student dashboard is rebuilt and now loads its assets correctly.
 - Reports and defaulter exports exist.
-- Reports and records now support role-scoped insights, class/staff/period/student comparisons, absence filters, status donut charts, and absent-period/hour metrics.
+- Reports and records support role-scoped insights. Admin/HOD see all classes/staff/sessions. Class advisor sees own class including timetable-assigned subjects/staffs. Plain staff see only handled/submitted sessions and no staff-vs-staff comparison. Comparison modes: Class/Student/Period/Subject for staff; Staff-vs-staff added for admin/HOD/advisor. Reports KPIs are baseline (scoped rows before absence/entity filters); comparison/table/chart rows reflect active filters.
+- Attendance Records redesigned with batch/sem/class/date-range/period/absence filters, baseline KPI cards, threshold-based defaulters, filtered-scope note, and Export CSV kept.
+- Classroom/take-attendance is role-aware: staff see only assigned class-periods for selected date, advisor can mark any period in own class, admin/HOD can mark by selecting class+roster. UI shows clear empty states and submit rejects cross-class student IDs.
 - Admin face attendance runs locally: one-student-at-a-time webcam capture, 550 MB classroom video upload with background processing, student/unknown deduplication, low-confidence flags, manual unknown-face assignment, and review-before-submit. Uploaded videos are deleted after review.
 - Phase 7 scale verification passed with a synthetic 75-student roster: 60 recognized students were collapsed into 60 rows, unknown groups were deduplicated/capped, and a 75-row face-attendance submit completed successfully.
 - Redesign Phase 1 added student batch/study-year fields, filterable/sortable admin student list, a read-only per-student attendance page, and removed the remaining legacy attendance UI sections.
