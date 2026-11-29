@@ -18,10 +18,15 @@ document.addEventListener('DOMContentLoaded',()=>{
   function renderDetailTable(){
     const isOd=detailKind==='od_ml';
     const isPeriod=detailKind==='overall' || detailKind==='hours';
+    const isDay=detailKind==='days' || detailKind==='days_present' || detailKind==='days_absent';
     $('periodFilters').classList.toggle('d-none', !isPeriod);
-    $('detailHead').innerHTML = isOd
-      ? '<tr><th>Date</th><th>Periods</th><th>Status</th></tr>'
-      : '<tr><th>Date</th><th>Period</th><th>Subject</th><th>Staff</th><th>Status</th></tr>';
+    if(isOd){
+      $('detailHead').innerHTML='<tr><th>Date</th><th>Periods</th><th>Status</th></tr>';
+    } else if(isDay){
+      $('detailHead').innerHTML='<tr><th>Date</th><th>Period</th><th>Status</th></tr>';
+    } else {
+      $('detailHead').innerHTML='<tr><th>Date</th><th>Period</th><th>Subject</th><th>Staff</th><th>Status</th></tr>';
+    }
     let rows=[...detailRows];
     if(isPeriod){
       const st=$('detailStatus').value, pd=$('detailPeriod').value, q=($('detailSearch').value||'').toLowerCase().trim();
@@ -30,11 +35,13 @@ document.addEventListener('DOMContentLoaded',()=>{
       if(q) rows=rows.filter(r=>`${r.subject||''} ${r.staff||''}`.toLowerCase().includes(q));
     }
     if($('detailCount')) $('detailCount').textContent=rows.length+' row(s)';
-    if(!rows.length){ $('detailBody').innerHTML=`<tr><td colspan="${isOd?3:5}" class="text-muted small">No data available.</td></tr>`; return; }
-    $('detailBody').innerHTML = rows.map(r=> isOd
-      ? `<tr><td>${esc(fmtDate(r.date)||r.date||'-')}</td><td>${esc(r.period??'-')}</td><td>${esc(r.status||'-')}</td></tr>`
-      : `<tr><td>${esc(fmtDate(r.date)||r.date||'-')}</td><td>${esc(r.period??'-')}</td><td>${esc(r.subject||'-')}</td><td>${esc(r.staff||'-')}</td><td>${esc(r.status||'-')}</td></tr>`
-    ).join('');
+    const cols=isOd?3:(isDay?3:5);
+    if(!rows.length){ $('detailBody').innerHTML=`<tr><td colspan="${cols}" class="text-muted small">No data available.</td></tr>`; return; }
+    $('detailBody').innerHTML = rows.map(r=>{
+      if(isOd) return `<tr><td>${esc(fmtDate(r.date)||r.date||'-')}</td><td>${esc(r.period??'-')}</td><td>${esc(r.status||'-')}</td></tr>`;
+      if(isDay) return `<tr><td>${esc(fmtDate(r.date)||r.date||'-')}</td><td>${esc(r.period??'-')}</td><td>${esc(r.status||'-')}</td></tr>`;
+      return `<tr><td>${esc(fmtDate(r.date)||r.date||'-')}</td><td>${esc(r.period??'-')}</td><td>${esc(r.subject||'-')}</td><td>${esc(r.staff||'-')}</td><td>${esc(r.status||'-')}</td></tr>`;
+    }).join('');
   }
   function openDetail(kind){
     detailKind=kind;
