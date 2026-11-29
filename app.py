@@ -7684,12 +7684,9 @@ def api_analytics_insights():
     for it in filtered:
         sk=(it.get('subject') or 'Unspecified').strip()
         if sk in subject_map: _analytics_add(subject_map[sk]['metrics'],it)
-    # include timetable-assigned rows for advisor/staff scope
+    # include timetable-assigned rows for advisor scope only; staff compare stays handled/submitted only
     try:
-        scope_classes=[]
-        if is_advisor and advisor_class: scope_classes=[advisor_class]
-        elif not is_admin_scope:
-            scope_classes=sorted({(it.get('class_name') or '').strip() for it in filtered if (it.get('class_name') or '').strip()})
+        scope_classes=[advisor_class] if (is_advisor and advisor_class) else []
         for sc in scope_classes:
             tt=load_timetable(sc) or {}
             staff_dir=tt.get('staff_directory') or {}
@@ -7699,11 +7696,8 @@ def api_analytics_insights():
                     if subj and subj not in subject_map:
                         subject_map[subj]={'key':subj,'label':subj,'sub':'Subject','metrics':_analytics_blank()}
                     for code in (cell.get('staff') or []):
-                        code=(code or '').strip(); 
+                        code=(code or '').strip()
                         if not code: continue
-                        if (not is_admin_scope) and (not is_advisor):
-                            me=(session.get('staff_code') or session.get('username') or '').strip().upper()
-                            if code.upper()!=me: continue
                         skey=code
                         if skey not in staff_buckets:
                             sname=(staff_dir.get(code) or code)
