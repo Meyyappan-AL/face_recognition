@@ -156,7 +156,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('mNotMarked').textContent = o.unmarked_periods ?? 0;
     if($('mHour')) $('mHour').textContent = `${o.total_periods_marked??0}/${o.scheduled_periods??0}`;
     if($('overviewDetail')){
-      $('overviewDetail').textContent = `Periods till date: ${o.present_periods??0} present, ${o.late_periods??0} late, ${o.od_periods??0} OD, ${o.medical_periods??0} medical, ${o.absent_periods??0} absent (${o.n_periods??0} N), ${o.unmarked_periods??0} unmarked. Future periods are excluded.`;
+      $('overviewDetail').textContent = `Days till date: ${o.days_present??0} present, ${o.days_absent??0} absent, ${o.days_unmarked??0} unmarked. Periods: ${o.present_periods??0} present, ${o.late_periods??0} late, ${o.od_periods??0} OD, ${o.medical_periods??0} medical, ${o.absent_periods??0} absent (${o.n_periods??0} N), ${o.unmarked_periods??0} unmarked (excluded), ${o.not_marked_future_periods??0} future/not due.`;
     }
     if($('attQuote')) $('attQuote').textContent = o.quote || '';
     const targetEl=$('goalTarget');
