@@ -1979,13 +1979,17 @@ def api_admin_timetable_create(class_name):
     audit_log('timetable', cls, 'create', None, {'template':True}, details='Admin created timetable template')
     return jsonify({'ok':True,'class':cls,'text':json.dumps(template,ensure_ascii=False,indent=2)})
 
+def _timetable_versions_payload():
+    cls=_norm(request.args.get('class') or request.args.get('class_name') or '')
+    sem, by=_resolve_batch_sem_from_request()
+    sem_id=int(sem['id']) if sem and sem.get('id') else None
+    rows=_timetable_version_rows(cls or None,sem_id,include_hidden=(session.get('role')=='admin'))
+    return cls, sem, sem_id, rows
+
 @app.route('/api/admin/timetable/versions', methods=['GET'])
 @admin_required
 def api_admin_timetable_versions():
-    cls=_norm(request.args.get('class') or '')
-    sem, by=_resolve_batch_sem_from_request()
-    sem_id=int(sem['id']) if sem and sem.get('id') else None
-    rows=_timetable_version_rows(cls or None,sem_id,include_hidden=True)
+    cls, sem, sem_id, rows=_timetable_versions_payload()
     if cls and sem_id is not None and not rows:
         info=parse_cohort_class(cls)
         try:
@@ -2007,6 +2011,22 @@ def api_admin_timetable_versions():
         rows=_timetable_version_rows(cls or None,sem_id,include_hidden=True)
     versions=[_timetable_version_json(r) for r in rows]
     return jsonify({'ok':True,'class':cls,'batch_start_year':by,'semester_id':sem_id,'sem_no':(sem or {}).get('sem_no'),'versions':versions})
+
+@app.route('/api/timetable/versions', methods=['GET'])
+@login_required
+def api_timetable_versions_student_staff():
+    role=session.get('role') or ''
+    if role not in ('student','staff','admin','hod'):
+        return jsonify({'ok':False,'error':'Unauthorized'}), 403
+    cls=_norm(request.args.get('class') or request.args.get('class_name') or '')
+    if role=='student':
+        st=_resolve_student_for_user(); cls=(st[3] or '').strip() if st else ''
+    sem, by=_resolve_batch_sem_from_request()
+    sem_id=int(sem['id']) if sem and sem.get('id') else None
+    rows=_timetable_version_rows(cls or None,sem_id,include_hidden=(session.get('role')=='admin'))
+    return jsonify({'ok':True,'class':cls,'semester':_semester_json(sem) if sem else None,
+                    'versions':[{'id':r['id'],'version_no':r['version_no'],'is_active':int(r.get('is_active') or 0),
+                                 'published_at':r.get('published_at') or r.get('created_at') or ''} for r in rows]})
 
 @app.route('/api/admin/timetable/versions/<int:version_id>', methods=['GET'])
 @admin_required
