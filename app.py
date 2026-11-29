@@ -7607,9 +7607,14 @@ def api_analytics_insights():
     if absence not in ('any','full_day','partial_day','period_wise','none'): absence='any'
     mode=(request.args.get('compare') or 'class').strip().lower()
     if mode not in ('class','staff','period','student','subject'): mode='class'
-    if is_advisor:
-        if mode not in ('class','staff','period','student','subject'): mode='subject'
-    elif not is_admin_scope and mode not in ('class','student','period','subject','staff'): mode='class'
+    if is_admin_scope:
+        allowed_modes={'class','staff','period','student','subject'}
+    elif is_advisor:
+        allowed_modes={'class','staff','period','student','subject'}
+    else:
+        allowed_modes={'class','student','period','subject'}  # staff handled/submitted only; no staff-vs-staff
+    if mode not in allowed_modes:
+        mode='subject' if is_advisor else 'class'
     sem=_semester_by_id(request.args.get('semester_id')) if request.args.get('semester_id') else None
     sem_no_raw=request.args.get('sem_no')
     by_raw=request.args.get('batch_start_year')
@@ -7751,6 +7756,9 @@ def api_analytics_insights():
     except Exception: pass
     subject_rows=[dict(v, **(_analytics_finalize(v['metrics']))) for v in subject_map.values()]
     for row in subject_rows: row.pop('metrics',None)
+    # rebuild staff_rows after timetable augmentation for advisor
+    staff_rows=[dict(v, **(_analytics_finalize(v['metrics']))) for v in staff_buckets.values()]
+    for row in staff_rows: row.pop('metrics',None)
     compare_rows=[]
     if mode=='class': compare_rows=class_rows
     elif mode=='staff': compare_rows=staff_rows
@@ -7773,13 +7781,16 @@ def api_analytics_insights():
             semester=_semester_json(sem2,batch_start_year=by,on_date=_today_ist_str()) if sem2 else {'id':None,'label':sem_display_label(by,cur_no,fallback=f'Sem {cur_no}'),'start':dfrom or '','end':dto or '','is_current':0}
         else:
             semester={'id':None,'label':'Custom range','start':dfrom or '','end':dto or '','is_current':0}
-    scope_note='Admin/HOD view covers all matching sessions.' if is_admin_scope else ('Class advisor view covers own class timetable-assigned scope.' if is_advisor else 'Staff view covers only sessions handled/submitted by you.')
+    baseline_totals=dict(totals)
+    filter_note='Baseline KPIs shown; comparison/table rows reflect active filters.' if (absence!='any' or student_id or staff_code_f or subject_f or period_f) else ''
+    scope_note='Admin/HOD view covers all matching sessions.' if is_admin_scope else ('Class advisor view covers own class, including timetable-assigned subjects/staffs.' if is_advisor else 'Staff view covers only sessions handled/submitted by you.')
     return jsonify({'ok':True,'students':students,'defaulters':defaulters,'threshold':threshold,'semester':semester,
                     'range':{'from':dfrom,'to':dto},'scope':'all' if is_admin_scope else ('advisor_class' if is_advisor else 'staff_handled'),
+                    'allowed_modes':sorted(list(allowed_modes)),
                     'filters':{'absence':absence,'compare':mode,'class':cls,'student_id':student_id,'staff_code':staff_code_f,'subject':subject_f,'period':period_f},
-                    'totals':totals,'comparison':{'mode':mode,'rows':compare_rows},
+                    'totals':totals,'baseline_totals':baseline_totals,'comparison':{'mode':mode,'rows':compare_rows},
                     'comparisons':{'class':class_rows,'staff':staff_rows,'period':period_rows,'subject':subject_rows},
-                    'note':scope_note})
+                    'note':scope_note,'filter_note':filter_note})
 
 @app.route('/admin/audit')
 @admin_required

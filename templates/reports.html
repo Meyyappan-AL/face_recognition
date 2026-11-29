@@ -67,8 +67,10 @@
             <div><h5 class="erp-section-title mb-0">Comparison</h5><div class="erp-muted">Percentage uses Present + Late + OD + Medical; A includes Absent and N, and unmarked (-) rows are excluded.</div></div>
             <select id="fCompare" class="form-select form-select-sm" style="width:auto">
               <option value="class">Class vs class</option>
-              {% if session.get('role')=='admin' %}<option value="staff">Staff vs staff</option><option value="period">Period vs period</option>{% endif %}
               <option value="student">Student vs student</option>
+              <option value="period">Period vs period</option>
+              <option value="subject">Subject vs subject</option>
+              {% if session.get('role') in ['admin','hod'] or session.get('is_hod') or session.get('is_advisor') %}<option value="staff">Staff vs staff</option>{% endif %}
             </select>
           </div>
           <div style="position:relative;height:210px"><canvas id="compareChart"></canvas></div>
@@ -206,9 +208,14 @@
       if(!ins.ok) throw new Error(ins.error||'Insights failed');
       const sem=ins.semester||{}; const range=ins.range||{};
       $('semesterNote').textContent=(sem.label||'Current semester')+(range.from?(' | '+range.from+' to '+(range.to||'...')):'');
-      $('scopeNote').textContent=(ins.note||'')+' Absence filter: '+($('fAbsence').selectedOptions[0].textContent||'Any')+'.';
+      const base=ins.baseline_totals||ins.totals||{};
+      $('scopeNote').textContent=(ins.note||'')+' Absence filter: '+($('fAbsence').selectedOptions[0].textContent||'Any')+'. '+(ins.filter_note||'Baseline KPIs shown.');
+      if(Array.isArray(ins.allowed_modes)){
+        [...$('fCompare').options].forEach(o=>{ o.hidden=!ins.allowed_modes.includes(o.value); });
+        if($('fCompare').selectedOptions[0]?.hidden){ $('fCompare').value=ins.allowed_modes[0]||'class'; syncFilterVisibility(); }
+      }
       $('kThreshold').textContent=ins.threshold??75;
-      const t=ins.totals||{};
+      const t=base;
       students=ins.students||[]; defaulters=ins.defaulters||[];
       fillSelect('fStudent', students, s=>s.student_id, s=>`${s.name||'-'}${s.reg_no?' ('+s.reg_no+')':''}`, true);
       fillSelect('fStaff', (ins.comparisons||{}).staff||[], s=>s.staff_code||s.key||s.label, s=>`${s.label||s.staff_name||s.staff_code||'-'}`, true);
