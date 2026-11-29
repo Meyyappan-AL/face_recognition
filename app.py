@@ -4053,7 +4053,7 @@ def attendance_record():
     else:
         sem_list=[_semester_json(x,on_date=today_s) for x in _semester_rows()]
     batches=[{'batch_start_year':b,'label':batch_label(b)} for b in BATCH_START_YEARS]
-    erp_classes=get_classes()
+    erp_classes=sorted(get_classes(), key=lambda x:(str(x).upper()))
     if role!='admin' and not bool(session.get('is_hod')) and bool(session.get('is_advisor')) and session.get('advisor_class'):
         erp_classes=[session.get('advisor_class')]
     return render_template('attendance_record.html', session_rows=session_rows, session_roles=session_roles, period=period, class_name=cls, report_rows=report_rows,
@@ -7202,7 +7202,7 @@ def reports_page():
         sem_opts=[_semester_json(s,on_date=today) for s in rows]
         cur=_current_semester(); current_semester_id=cur.get('id') if cur else (sem_opts[0]['id'] if sem_opts else None)
     batches=[{'batch_start_year':b,'label':batch_label(b)} for b in BATCH_START_YEARS]
-    classes=get_classes()
+    classes=sorted(get_classes(), key=lambda x:(str(x).upper()))
     if role!='admin' and not bool(session.get('is_hod')) and bool(session.get('is_advisor')) and session.get('advisor_class'):
         classes=[session.get('advisor_class')]
     return render_template('reports.html', user=_current_user(), classes=classes, semesters=sem_opts, current_semester_id=current_semester_id,

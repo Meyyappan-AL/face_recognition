@@ -17,7 +17,7 @@
             <option value="">All time</option>
             {% for s in semesters %}<option value="{{ s.id }}" data-sem-no="{{ s.sem_no or '' }}" data-batch="{{ s.batch_start_year or '' }}" {% if s.id==current_semester_id %}selected{% endif %}>{{ s.label }}{% if s.start_date %} | {{ s.start_date }}{% endif %}{% if s.end_date %} to {{ s.end_date }}{% endif %}</option>{% endfor %}
           </select>
-          <select id="fClass" class="form-select form-select-sm" style="width:auto"><option value="">All classes</option>{% for c in classes %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select>
+          <select id="fClass" class="form-select form-select-sm" style="width:auto"><option value="">All classes</option>{% for c in classes|sort %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select>
           <select id="fStudent" class="form-select form-select-sm" style="width:auto"><option value="">All students</option></select>
           <select id="fStaff" class="form-select form-select-sm" style="width:auto"><option value="">All staff</option></select>
           <select id="fPeriod" class="form-select form-select-sm" style="width:auto"><option value="">All periods</option>{% for p in range(1,8) %}<option value="{{p}}">P{{p}}</option>{% endfor %}</select>
@@ -253,12 +253,20 @@
     }
   }
 
+  function syncFilterVisibility(){
+    const mode=$('fCompare').value||'class';
+    $('fStudent').classList.toggle('d-none', mode!=='student');
+    $('fStaff').classList.toggle('d-none', mode!=='staff');
+    $('fPeriod').classList.toggle('d-none', mode!=='period');
+    $('fSubject').classList.toggle('d-none', mode!=='subject');
+  }
   $('applyBtn').addEventListener('click', load);
-  $('fCompare').addEventListener('change', load);
+  $('fCompare').addEventListener('change', ()=>{syncFilterVisibility(); load();});
   $('fBatch').addEventListener('change', ()=>{ const by=$('fBatch').value; const u=new URL('/reports', window.location.origin); if(by) u.searchParams.set('batch_start_year',by); if($('fClass').value) u.searchParams.set('class',$('fClass').value); window.location=u.toString(); });
   $('fSemester').addEventListener('change', ()=>{ $('fFrom').value=''; $('fTo').value=''; load(); });
+  ['fClass','fAbsence','fFrom','fTo','fStudent','fStaff','fPeriod','fSubject'].forEach(id=>{const el=$(id); if(el) el.addEventListener('change',load);});
   $('studentSearch').addEventListener('input', renderStudents);
-  load();
+  syncFilterVisibility(); load();
 })();
 </script>
 {% endblock %}
