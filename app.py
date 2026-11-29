@@ -5966,23 +5966,27 @@ def api_student_dashboard():
         if day_counted>0 and day_credited>0: day_status='Present'
         elif day_counted>0: day_status='Absent'
         elif day_unmarked: day_status='Unmarked'
-        subj_set=sorted({(c.get('subject_display') or c.get('subject') or '').strip() for c in g['periods'].values() if c.get('scheduled') and (c.get('subject_display') or c.get('subject'))})
-        staff_set=sorted({(c.get('marked_by') or '').strip() for c in g['periods'].values() if c.get('scheduled') and (c.get('marked_by') or '').strip()})
-        day_detail.append({'date':g.get('date'),'period':'All','subject':', '.join(subj_set) if subj_set else '-','staff':', '.join(staff_set) if staff_set else '-','status':day_status,'credited':day_credited,'counted':day_counted})
+        credited_ps=[]
+        for p in range(1,8):
+            c2=g['periods'].get(str(p)) or {}
+            if c2.get('scheduled') and _is_attendance_credited(_normalize_attendance_status(c2.get('status'))):
+                credited_ps.append(f"P{p}")
+        period_label='All' if (credited_ps and len(credited_ps)==int(g.get('scheduled_periods') or 0)) else (', '.join(credited_ps) if credited_ps else 'All')
+        day_detail.append({'date':g.get('date'),'period':period_label,'subject':'-','staff':'-','status':day_status,'credited':day_credited,'counted':day_counted})
     working_days=sum(1 for g in grid if int(g.get('scheduled_periods') or 0)>0)
     days_present_n=sum(1 for g in day_detail if (g.get('status')=='Present'))
     days_absent_n=sum(1 for g in day_detail if (g.get('status')=='Absent'))
     days_unmarked_n=sum(1 for g in day_detail if (g.get('status')=='Unmarked'))
     days_absent=days_absent_n
     total_marked=present_p2+late_p2+od_p2+medical_p2+absent_p2; attended=present_p2+late_p2+od_p2+medical_p2
-    pct=round((attended/total_marked*100),2) if total_marked else 0.0
+    pct=round((attended/scheduled_periods*100),2) if scheduled_periods else 0.0
     try:
         threshold=float(get_setting('defaulter_threshold','75') or 75)
     except Exception:
         threshold=75.0
     can_miss=0
-    if threshold>0 and total_marked:
-        can_miss=max(0,int(attended*100.0/threshold)-total_marked)
+    if threshold>0 and scheduled_periods:
+        can_miss=max(0,int(attended*100.0/threshold)-scheduled_periods)
     subjects=[]
     for stat in subject_stats.values():
         stat['percentage']=round((stat['credited']/(stat['total'] or 1))*100,2)

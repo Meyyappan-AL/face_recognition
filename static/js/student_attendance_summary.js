@@ -71,7 +71,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     $('mPresent').textContent=o.days_present ?? 0;
     $('mAbsent').textContent=o.days_absent ?? 0;
     $('mPct').textContent=(o.attendance_percentage ?? 0)+'%';
-    $('mMarked').textContent=o.total_periods_marked ?? 0;
+    $('mMarked').textContent=(Number(o.present_periods||0)+Number(o.late_periods||0)+Number(o.od_periods||0)+Number(o.medical_periods||0));
     $('mScheduled').textContent=o.scheduled_periods ?? 0;
     $('mOd').textContent=o.od_periods ?? 0;
     $('mLate').textContent=o.late_periods ?? 0;
@@ -79,7 +79,8 @@ document.addEventListener('DOMContentLoaded',()=>{
     $('mAbsentP').textContent=o.absent_periods ?? 0;
     $('mNotMarked').textContent=o.unmarked_periods ?? 0;
     $('mHour').textContent=`${o.total_periods_marked??0}/${o.scheduled_periods??0}`;
-    $('overviewDetail').textContent=`Overall % uses marked periods only (Present+Late+OD+Medical Leave / marked counted periods). Unmarked (-) and future/not-due are excluded. Days till date: ${o.days_present??0} present, ${o.days_absent??0} absent, ${o.days_unmarked??0} unmarked. Periods: ${o.present_periods??0} present, ${o.late_periods??0} late, ${o.od_periods??0} OD, ${o.medical_periods??0} Medical Leave (ML), ${o.absent_periods??0} absent/N, ${o.unmarked_periods??0} unmarked.`;
+    const credited=Number(o.present_periods||0)+Number(o.late_periods||0)+Number(o.od_periods||0)+Number(o.medical_periods||0);
+    $('overviewDetail').textContent=`Overall % = credited scheduled periods / total scheduled working periods. Credited=${credited} (Present ${o.present_periods??0}, Late ${o.late_periods??0}, OD ${o.od_periods??0}, Medical Leave ${o.medical_periods??0}). Not credited include Absent/N ${o.absent_periods??0} and Unmarked ${o.unmarked_periods??0}. Total scheduled periods: ${o.scheduled_periods??0}.`;
     const warn=$('pctWarning'); const pct=Number(o.attendance_percentage??0), threshold=Number(o.threshold??75);
     if((o.total_periods_marked||0)>0 && pct<threshold){ warn.classList.remove('d-none'); warn.innerHTML=`<strong>Attendance warning:</strong> ${pct}% is below required ${threshold}%.`; }
     else warn.classList.add('d-none');

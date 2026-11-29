@@ -95,16 +95,6 @@ document.addEventListener('DOMContentLoaded', () => {
     box.innerHTML=keys.length?keys.map(k=>`<div class="heat-month"><div class="heat-title">${esc(months[k].label)}</div><div class="heat-grid">${months[k].items.sort((a,b)=>a.date.localeCompare(b.date)).map(x=>`<div class="heat-cell ${x.cls}" title="${esc(x.title)}">${x.day}</div>`).join('')}</div></div>`).join(''):'<span class="muted-help">No scheduled days in this range.</span>';
   }
 
-  function renderSubjects(subjects){
-    const box=$('subjectBreakdown'); if(!box) return;
-    box.innerHTML=subjects.length?subjects.map(s=>{
-      const pct=Number(s.percentage||0);
-      const threshold=Number(lastOverview?.threshold||75);
-      const color=pct>=threshold?'bg-success':pct>=Math.max(0,threshold-15)?'bg-warning':'bg-danger';
-      return `<div class="subject-row"><div class="d-flex justify-content-between gap-2"><span class="fw-semibold">${esc(s.subject)}</span><span class="badge bg-light text-dark border">${pct}%</span></div><div class="progress mt-1" style="height:5px"><div class="progress-bar ${color}" style="width:${Math.max(0,Math.min(100,pct))}%"></div></div><div class="text-muted" style="font-size:.7rem">${s.credited}/${s.total} credited | ${s.present}P ${s.late}L ${s.od}OD ${s.medical}ML ${s.absent}A</div></div>`;
-    }).join(''):'<div class="small text-muted">No marked subject periods yet.</div>';
-  }
-
   
   async function loadDashboard(semesterId){
     const target=(semesterId===undefined? selectedSemester : semesterId);
@@ -138,7 +128,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     renderToday(d.today_classes||[], d.next_class||null);
     renderHeatmap(d.grid||[]);
-    renderSubjects(d.subjects||[]);
 
     // semester selector
     const sel=$('semSelect');
