@@ -5966,7 +5966,9 @@ def api_student_dashboard():
         if day_counted>0 and day_credited>0: day_status='Present'
         elif day_counted>0: day_status='Absent'
         elif day_unmarked: day_status='Unmarked'
-        day_detail.append({'date':g.get('date'),'period':'All','subject':'-','staff':'-','status':day_status,'credited':day_credited,'counted':day_counted})
+        subj_set=sorted({(c.get('subject_display') or c.get('subject') or '').strip() for c in g['periods'].values() if c.get('scheduled') and (c.get('subject_display') or c.get('subject'))})
+        staff_set=sorted({(c.get('marked_by') or '').strip() for c in g['periods'].values() if c.get('scheduled') and (c.get('marked_by') or '').strip()})
+        day_detail.append({'date':g.get('date'),'period':'All','subject':', '.join(subj_set) if subj_set else '-','staff':', '.join(staff_set) if staff_set else '-','status':day_status,'credited':day_credited,'counted':day_counted})
     working_days=sum(1 for g in grid if int(g.get('scheduled_periods') or 0)>0)
     days_present_n=sum(1 for g in day_detail if (g.get('status')=='Present'))
     days_absent_n=sum(1 for g in day_detail if (g.get('status')=='Absent'))

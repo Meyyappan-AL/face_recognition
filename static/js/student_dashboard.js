@@ -153,7 +153,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // calendar (collapsed by default)
     const cal = d.calendar_upcoming||[];
-    $('calendarStrip').innerHTML = cal.length ? cal.slice(0,8).map(c=>`<span class="badge bg-light text-dark border cal-chip" title="${esc(c.notes||'')}">${esc(fmtDate(c.date))}${c.end_date&&c.end_date!==c.date?' to '+esc(fmtDate(c.end_date)):''} - ${esc(c.title)} <span class="text-muted">(${esc(c.type)})</span></span>`).join('') : '<span class="muted-help">No upcoming calendar events from admin.</span>';
+    if($('calendarStrip')) $('calendarStrip').innerHTML = cal.length ? cal.slice(0,8).map(c=>`<span class="badge bg-light text-dark border cal-chip" title="${esc(c.notes||'')}">${esc(fmtDate(c.date))}${c.end_date&&c.end_date!==c.date?' to '+esc(fmtDate(c.end_date)):''} - ${esc(c.title)} <span class="text-muted">(${esc(c.type)})</span></span>`).join('') : '<span class="muted-help">No upcoming calendar events from admin.</span>';
 
     // grid
     const grid=d.grid||[]; const body=$('gridBody');
@@ -203,8 +203,8 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function renderFallback(){
-    // keep page usable; old APIs still exist
-    $('gridBody').innerHTML = '<tr><td colspan="8" class="small text-danger">Dashboard API unavailable. Refresh after server restart.</td></tr>';
+    if($('gridBody')) $('gridBody').innerHTML = '<tr><td colspan="8" class="small text-danger">Dashboard API unavailable. Refresh after server restart.</td></tr>';
+    if($('calendarStrip')) $('calendarStrip').innerHTML = '<span class="muted-help">Dashboard data unavailable.</span>';
   }
 
   function openLog(encoded){
