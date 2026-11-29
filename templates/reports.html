@@ -18,6 +18,10 @@
             {% for s in semesters %}<option value="{{ s.id }}" data-sem-no="{{ s.sem_no or '' }}" data-batch="{{ s.batch_start_year or '' }}" {% if s.id==current_semester_id %}selected{% endif %}>{{ s.label }}{% if s.start_date %} | {{ s.start_date }}{% endif %}{% if s.end_date %} to {{ s.end_date }}{% endif %}</option>{% endfor %}
           </select>
           <select id="fClass" class="form-select form-select-sm" style="width:auto"><option value="">All classes</option>{% for c in classes %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select>
+          <select id="fStudent" class="form-select form-select-sm" style="width:auto"><option value="">All students</option></select>
+          <select id="fStaff" class="form-select form-select-sm" style="width:auto"><option value="">All staff</option></select>
+          <select id="fPeriod" class="form-select form-select-sm" style="width:auto"><option value="">All periods</option>{% for p in range(1,8) %}<option value="{{p}}">P{{p}}</option>{% endfor %}</select>
+          <select id="fSubject" class="form-select form-select-sm" style="width:auto"><option value="">All subjects</option></select>
           <input type="date" id="fFrom" class="form-control form-control-sm" style="width:auto" title="From">
           <input type="date" id="fTo" class="form-control form-control-sm" style="width:auto" title="To">
           <select id="fAbsence" class="form-select form-select-sm" style="width:auto" title="Absence filter">
@@ -134,11 +138,23 @@
     const semNo=selectedSemNo();
     if(semNo) p.set('sem_no',semNo); else if($('fSemester').value) p.set('semester_id',$('fSemester').value);
     if($('fClass').value) p.set('class',$('fClass').value);
+    if($('fStudent') && $('fStudent').value) p.set('student_id',$('fStudent').value);
+    if($('fStaff') && $('fStaff').value) p.set('staff_code',$('fStaff').value);
+    if($('fPeriod') && $('fPeriod').value) p.set('period',$('fPeriod').value);
+    if($('fSubject') && $('fSubject').value) p.set('subject',$('fSubject').value);
     if($('fFrom').value) p.set('from',$('fFrom').value);
     if($('fTo').value) p.set('to',$('fTo').value);
     p.set('absence',$('fAbsence').value||'any');
     p.set('compare',$('fCompare').value||'class');
     return p;
+  }
+  function fillSelect(id, rows, getVal, getLabel, keep){
+    const el=$(id); if(!el) return;
+    const cur=keep?el.value:'';
+    const opts=[`<option value="">${esc(el.options[0]?.textContent||'All')}</option>`];
+    (rows||[]).forEach(r=>{ const v=getVal(r); const l=getLabel(r); opts.push(`<option value="${esc(v)}">${esc(l)}</option>`); });
+    el.innerHTML=opts.join('');
+    if(cur && [...el.options].some(o=>o.value===cur)) el.value=cur;
   }
 
   function metricCells(r){
@@ -194,6 +210,9 @@
       $('kThreshold').textContent=ins.threshold??75;
       const t=ins.totals||{};
       students=ins.students||[]; defaulters=ins.defaulters||[];
+      fillSelect('fStudent', students, s=>s.student_id, s=>`${s.name||'-'}${s.reg_no?' ('+s.reg_no+')':''}`, true);
+      fillSelect('fStaff', (ins.comparisons||{}).staff||[], s=>s.staff_code||s.key||s.label, s=>`${s.label||s.staff_name||s.staff_code||'-'}`, true);
+      fillSelect('fSubject', (ins.comparisons||{}).subject||[], s=>s.label||s.key, s=>s.label||s.key, true);
       $('kStudents').textContent=students.length;
       $('kPct').textContent=(Number(t.percentage||0))+'%';
       $('kDefaulters').textContent=defaulters.length;

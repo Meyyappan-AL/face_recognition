@@ -7538,6 +7538,10 @@ def _analytics_finalize(bucket):
 def api_analytics_insights():
     role=session.get('role'); is_admin_scope=_is_admin_scope(); is_advisor=bool(session.get('is_advisor')) and not is_admin_scope
     cls=(request.args.get('class') or '').strip()
+    student_id=(request.args.get('student_id') or '').strip()
+    staff_code_f=(request.args.get('staff_code') or '').strip()
+    subject_f=(request.args.get('subject') or '').strip()
+    period_f=(request.args.get('period') or '').strip()
     dfrom,dto=_clean_date_pair(request.args.get('from'),request.args.get('to'))
     absence=(request.args.get('absence') or 'any').strip().lower()
     if absence not in ('any','full_day','partial_day','period_wise','none'): absence='any'
@@ -7545,7 +7549,7 @@ def api_analytics_insights():
     if mode not in ('class','staff','period','student','subject'): mode='class'
     if is_advisor:
         if mode not in ('class','staff','period','student','subject'): mode='subject'
-    elif not is_admin_scope and mode not in ('class','student','period','subject'): mode='class'
+    elif not is_admin_scope and mode not in ('class','student','period','subject','staff'): mode='class'
     sem=_semester_by_id(request.args.get('semester_id')) if request.args.get('semester_id') else None
     sem_no_raw=request.args.get('sem_no')
     by_raw=request.args.get('batch_start_year')
@@ -7614,6 +7618,14 @@ def api_analytics_insights():
         if absence=='none': return day_key not in absent_days
         return True
     filtered=[it for it in items if keep(it)]
+    if student_id:
+        try: sidf=int(student_id); filtered=[it for it in filtered if int(it.get('student_id') or 0)==sidf]
+        except Exception: pass
+    if staff_code_f: filtered=[it for it in filtered if (it.get('staff_code') or '').upper()==staff_code_f.upper() or (it.get('staff_name') or '').upper()==staff_code_f.upper()]
+    if subject_f: filtered=[it for it in filtered if (it.get('subject') or '').strip().lower()==subject_f.strip().lower()]
+    if period_f:
+        try: pf=int(period_f); filtered=[it for it in filtered if int(it.get('period') or 0)==pf]
+        except Exception: pass
     totals=_analytics_blank(); student_buckets={}; class_buckets={}; staff_buckets={}; period_buckets={}
     for it in filtered:
         _analytics_add(totals,it)
@@ -7681,7 +7693,7 @@ def api_analytics_insights():
     scope_note='Admin/HOD view covers all matching sessions.' if is_admin_scope else ('Class advisor view covers own class timetable-assigned scope.' if is_advisor else 'Staff view covers only sessions handled/submitted by you.')
     return jsonify({'ok':True,'students':students,'defaulters':defaulters,'threshold':threshold,'semester':semester,
                     'range':{'from':dfrom,'to':dto},'scope':'all' if is_admin_scope else ('advisor_class' if is_advisor else 'staff_handled'),
-                    'filters':{'absence':absence,'compare':mode,'class':cls},
+                    'filters':{'absence':absence,'compare':mode,'class':cls,'student_id':student_id,'staff_code':staff_code_f,'subject':subject_f,'period':period_f},
                     'totals':totals,'comparison':{'mode':mode,'rows':compare_rows},
                     'comparisons':{'class':class_rows,'staff':staff_rows,'period':period_rows,'subject':subject_rows},
                     'note':scope_note})
