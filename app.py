@@ -1258,6 +1258,11 @@ def student_dashboard():
 
 @app.route('/student/attendance_summary')
 @student_required
+def student_attendance_summary_legacy():
+    return redirect(url_for('student_attendance_summary'))
+
+@app.route('/student_dashboard/attendance_summary')
+@student_required
 def student_attendance_summary():
     student = _resolve_student_for_user(); info=None
     if student:
@@ -1267,6 +1272,11 @@ def student_attendance_summary():
     return render_template('student_attendance_summary.html', student_info=info, user=_current_user())
 
 @app.route('/student/timetable')
+@student_required
+def student_timetable_legacy():
+    return redirect(url_for('student_timetable_page'))
+
+@app.route('/student_dashboard/timetable')
 @student_required
 def student_timetable_page():
     student = _resolve_student_for_user(); info=None

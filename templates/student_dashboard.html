@@ -80,11 +80,11 @@
             <button id="refreshDash" class="btn btn-outline-primary btn-sm">Refresh</button>
           </div>
         </div>
-        <div class="alert alert-light border py-2 small mb-2">Detailed attendance metrics moved to <a href="/student/attendance_summary" class="fw-semibold">Attendance Summary</a>.</div>
+        <div class="alert alert-light border py-2 small mb-2">Detailed attendance metrics moved to <a href="/student_dashboard/attendance_summary" class="fw-semibold">Attendance Summary</a>.</div>
         <div class="row g-2">
           <div class="col-12 col-lg-4"><div class="card p-2 h-100 bg-light border-0"><div class="label small fw-bold text-uppercase text-muted">Today's Classes</div><div id="todayClasses" class="small">No classes listed for today.</div></div></div>
           <div class="col-12 col-lg-4"><div class="card p-2 h-100 bg-light border-0"><div class="label small fw-bold text-uppercase text-muted">Next Class Day</div><div id="nextClass" class="small">No upcoming class day found.</div></div></div>
-          <div class="col-12 col-lg-4"><div class="card p-2 h-100 bg-light border-0"><div class="label small fw-bold text-uppercase text-muted">Attendance Summary</div><div class="small">View Overall %, days, hour/period, OD/Late/Medical Leave and details on a separate page.</div><a href="/student/attendance_summary" class="btn btn-primary btn-sm mt-2">Open Attendance Summary</a></div></div>
+          <div class="col-12 col-lg-4"><div class="card p-2 h-100 bg-light border-0"><div class="label small fw-bold text-uppercase text-muted">Attendance Summary</div><div class="small">View Overall %, days, hour/period, OD/Late/Medical Leave and details on a separate page.</div><a href="/student_dashboard/attendance_summary" class="btn btn-primary btn-sm mt-2">Open Attendance Summary</a></div></div>
         </div>
         <div class="muted-help mt-2" id="overviewDetail"></div>
         <div class="alert alert-light border py-2 small mt-2 mb-0" id="attQuote"></div>
@@ -98,6 +98,8 @@
         <!-- calendar hidden from home right-side as requested -->
       </div>
     </section>
+
+    <section id="attendanceSummarySec" class="mb-3"><div class="card p-3 shadow-sm glass-card"><div class="d-flex justify-content-between align-items-center flex-wrap gap-2"><div><h5 class="section-title mb-0">Attendance Summary</h5><div class="muted-help">Overall %, days, hour/period, OD/Late/Medical Leave and details.</div></div><a href="/student_dashboard/attendance_summary" class="btn btn-primary btn-sm">Open Attendance Summary</a></div></div></section>
 
     <section id="academicsSec">
       <div class="row g-3">
@@ -115,7 +117,7 @@
             <div class="mt-3" id="timetableSec">
               <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
                 <h5 class="section-title">My Timetable</h5>
-                <a href="/student/timetable" class="btn btn-outline-primary btn-sm">Open full timetable page</a>
+                <a href="/student_dashboard/timetable" class="btn btn-outline-primary btn-sm">Open full timetable page</a>
               </div>
               <div class="small text-muted">Timetable moved to a separate page for easier viewing.</div>
             </div>

@@ -95,7 +95,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     renderGoal(o);
     detailData=d.details || {days:[],days_present:[],days_absent:[],overall:[],hours:[],od_ml:[]};
     const sel=$('semSelect');
-    if(sel){ const opts=d.semesters||[]; if(sel.dataset.sig!==JSON.stringify(opts.map(x=>x.id))){ sel.innerHTML=opts.map(s=>`<option value="${s.id}" data-sem-no="${s.sem_no||''}" data-batch="${s.batch_start_year||''}">${esc(s.label||('Sem '+(s.sem_no||'?')))}${s.is_current||s.status==='current'?' (current)':''}</option>`).join(''); sel.dataset.sig=JSON.stringify(opts.map(x=>x.id)); } if(o.semester_id) sel.value=String(o.semester_id); }
+    if(sel){ const opts=d.semesters||[]; if(sel.dataset.sig!==JSON.stringify(opts.map(x=>x.id))){ sel.innerHTML=opts.map(x=>{const cur=x.is_current||x.status==='current'; return `<option value="${x.id}" data-sem-no="${x.sem_no||''}" data-batch="${x.batch_start_year||''}">${esc(x.label||('Sem '+(x.sem_no||'?')))}${cur?' (current)':''}</option>`;}).join(''); sel.dataset.sig=JSON.stringify(opts.map(x=>x.id)); } if(o.semester_id) sel.value=String(o.semester_id); }
   }
 
   $('refreshBtn')?.addEventListener('click',()=>load());

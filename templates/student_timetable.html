@@ -7,8 +7,13 @@
       <h4 class="mb-0">My Timetable</h4>
       <div class="text-muted small" id="ttMeta">{% if student_info %}{{ student_info.class or '-' }} | {{ student_info.name }}{% endif %}</div>
     </div>
-    <a href="/student_dashboard" class="btn btn-outline-secondary btn-sm">Back to Dashboard</a>
+    <div class="d-flex gap-2 flex-wrap">
+      <select id="semSelect" class="form-select form-select-sm" style="width:auto"></select>
+      <select id="verSelect" class="form-select form-select-sm" style="width:auto"><option value="">Current version</option></select>
+      <a href="/student_dashboard" class="btn btn-outline-secondary btn-sm">Back to Dashboard</a>
+    </div>
   </div>
+  <div id="ttMsg" class="small text-muted mb-2">Loading...</div>
   <div class="card p-3 shadow-sm">
     <div class="table-responsive">
       <table class="table table-sm table-bordered align-middle mb-0">
@@ -22,22 +27,61 @@
 {% block scripts %}
 <script>
 document.addEventListener('DOMContentLoaded', async ()=>{
+  const $=id=>document.getElementById(id);
   const esc=s=>(s??'').toString().replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
   const days=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  let semesters=[], selectedSem=null;
+  function msg(t,c='text-muted'){ const e=$('ttMsg'); e.className='small mb-2 '+c; e.textContent=t; }
+  async function loadVersions(semId){
+    const vSel=$('verSelect'); vSel.innerHTML='<option value="">Current version</option>';
+    const sem=semesters.find(s=>String(s.id)===String(semId))||{};
+    const cls='{{ (student_info.class or '')|e }}'; if(!cls) return;
+    const params=new URLSearchParams({class_name:cls});
+    if(sem.sem_no!=null) params.set('sem_no',sem.sem_no);
+    if(sem.batch_start_year!=null) params.set('batch_start_year',sem.batch_start_year);
+    try{
+      const r=await fetch('/api/timetable/versions?'+params.toString(),{credentials:'same-origin'});
+      const d=await r.json().catch(()=>({}));
+      (d.versions||[]).forEach(v=>{
+        const o=document.createElement('option'); o.value=v.id; o.textContent=`v${v.version_no}${v.is_active?' (active)':''}${v.published_at?' - '+v.published_at:''}`; vSel.appendChild(o);
+      });
+    }catch(e){}
+  }
+  async function load(){
+    msg('Loading...');
+    const sem=semesters.find(s=>String(s.id)===String($('semSelect').value))||{};
+    const params=new URLSearchParams();
+    if(sem.sem_no!=null) params.set('sem_no',sem.sem_no);
+    if(sem.batch_start_year!=null) params.set('batch_start_year',sem.batch_start_year);
+    if(!sem.sem_no && sem.id) params.set('semester_id',sem.id);
+    const ver=$('verSelect').value; if(ver) params.set('version_id',ver);
+    try{
+      const r=await fetch('/api/student/dashboard?'+params.toString(),{credentials:'same-origin'});
+      const d=await r.json().catch(()=>({}));
+      if(!r.ok||!d.ok){ msg(d.error||'Failed to load.','text-danger'); return; }
+      const tt=d.timetable||{}; const sched=tt.schedule||{};
+      $('ttMeta').textContent=(tt.class_name||'Class') + (tt.advisor?.name? ' | Advisor: '+tt.advisor.name : '') + (sem.label? ' | '+sem.label : '');
+      const body=$('ttBody');
+      body.innerHTML=days.map(day=>{
+        const list=sched[day]||[]; const byP={}; list.forEach(c=>{byP[String(c.period)]=c;});
+        const cells=[1,2,3,4,5,6,7].map(p=>{ const c=byP[String(p)]; if(!c) return '<td class="text-muted small">-</td>'; const sub=esc(c.display||c.subject||'-'); const st=esc((c.staff||[]).join(', ')); return `<td><div class="fw-semibold small">${sub}</div><div class="text-muted" style="font-size:.72rem">${st||''}</div></td>`; }).join('');
+        return `<tr><td class="fw-semibold">${day}</td>${cells}</tr>`;
+      }).join('');
+      msg('');
+    }catch(e){ msg('Failed to load timetable.','text-danger'); }
+  }
   try{
     const r=await fetch('/api/student/dashboard',{credentials:'same-origin'});
     const d=await r.json().catch(()=>({}));
-    const tt=d.timetable||{}; const sched=tt.schedule||{};
-    document.getElementById('ttMeta').textContent=(tt.class_name||'Class') + (tt.advisor?.name? ' | Advisor: '+tt.advisor.name : '');
-    const body=document.getElementById('ttBody');
-    body.innerHTML=days.map(day=>{
-      const list=sched[day]||[]; const byP={}; list.forEach(c=>{byP[String(c.period)]=c;});
-      const cells=[1,2,3,4,5,6,7].map(p=>{ const c=byP[String(p)]; if(!c) return '<td class="text-muted small">-</td>'; const sub=esc(c.display||c.subject||'-'); const st=esc((c.staff||[]).join(', ')); return `<td><div class="fw-semibold small">${sub}</div><div class="text-muted" style="font-size:.72rem">${st||''}</div></td>`; }).join('');
-      return `<tr><td class="fw-semibold">${day}</td>${cells}</tr>`;
-    }).join('');
-  }catch(e){
-    document.getElementById('ttBody').innerHTML='<tr><td colspan="8" class="text-danger small">Failed to load timetable.</td></tr>';
-  }
+    semesters=d.semesters||[]; selectedSem=d.overview?.semester_id;
+    const sel=$('semSelect');
+    sel.innerHTML=semesters.map(x=>{const cur=x.is_current||x.status==='current'; return `<option value="${x.id}" data-sem-no="${x.sem_no||''}" data-batch="${x.batch_start_year||''}">${esc(x.label||('Sem '+(x.sem_no||'?')))}${cur?' (current)':''}</option>`;}).join('') || '<option value="">Semester</option>';
+    if(selectedSem) sel.value=String(selectedSem);
+    await loadVersions(sel.value);
+    await load();
+  }catch(e){ msg('Failed to load timetable.','text-danger'); }
+  $('semSelect').addEventListener('change', async ()=>{ await loadVersions($('semSelect').value); await load(); });
+  $('verSelect').addEventListener('change', load);
 });
 </script>
 {% endblock %}
