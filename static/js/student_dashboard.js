@@ -40,9 +40,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   async function loadTTVersions(semId, cls){
     const vSel=$('ttVerSelect'); if(!vSel) return;
-    vSel.innerHTML='';
+    vSel.innerHTML='<option value="">Current version</option>';
     const sem=(window.__sdSemesters||[]).find(x=>String(x.id)===String(semId))||{};
-    if(!cls) return;
+    if(!cls){ vSel.innerHTML='<option value="">Current version</option>'; return; }
     const params=new URLSearchParams({class_name:cls});
     if(sem.sem_no!=null) params.set('sem_no',sem.sem_no);
     if(sem.batch_start_year!=null) params.set('batch_start_year',sem.batch_start_year);
@@ -51,9 +51,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const d=await r.json().catch(()=>({}));
       const vers=d.versions||[];
       if(!vers.length){ vSel.innerHTML='<option value="">Current version</option>'; return; }
-      vers.forEach(v=>{ const raw=v.published_at||v.created_at||''; const m=String(raw).match(/^(\d{4})-(\d{2})-(\d{2})/); const dt=m?`${m[3]}/${m[2]}/${m[1]}`:(raw?String(raw).slice(0,10):''); const o=document.createElement('option'); o.value=v.id; o.textContent=`v${v.version_no}${v.is_active?' (current)':''}${dt?' - '+dt:''}`; vSel.appendChild(o); });
-      const cur=vers.find(v=>v.is_active)||vers[vers.length-1]; if(cur) vSel.value=String(cur.id);
-    }catch(e){}
+      vers.forEach(v=>{ const raw=v.effective_from||v.created_at||''; const m=String(raw).match(/^(\d{4})-(\d{2})-(\d{2})/); const dt=m?`${m[3]}/${m[2]}/${m[1]}`:(raw?String(raw).slice(0,10):''); const o=document.createElement('option'); o.value=v.id; o.textContent=`v${v.version_no}${v.status?' ('+v.status+')':''}${dt?' - '+dt:''}`; vSel.appendChild(o); });
+      const cur=vers.find(v=>v.status==='current')||vers.find(v=>v.is_active)||vers[vers.length-1]; if(cur) vSel.value=String(cur.id);
+    }catch(e){ vSel.innerHTML='<option value="">Current version</option>'; }
   }
   async function renderTimetableBySelection(){
     const body=$('ttBody'); if(!body) return;
@@ -109,8 +109,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if(!el || !targetEl) return;
     const target=Math.max(0,Math.min(100,Number(targetEl.value)||0));
     const attended=Number(o.present_periods||0)+Number(o.late_periods||0)+Number(o.od_periods||0)+Number(o.medical_periods||0);
-    const total=Number(o.total_periods_marked||0);
-    if(!target || !total){ el.textContent='Not enough marked periods yet for a goal estimate.'; return; }
+    const total=Number(o.scheduled_periods||o.total_periods_marked||0);
+    if(!target || !total){ el.textContent='Not enough scheduled periods yet for a goal estimate.'; return; }
     const pct=(attended*100/total);
     if(pct>=target){
       const canMiss=Math.max(0,Math.floor(attended*100/target)-total);
@@ -389,7 +389,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }catch(e){ pushMsg(e.message||'Could not enable push.','danger'); if(window.erp) erp.toast(e.message||'Push setup failed','danger'); }
     finally{ if(btn) btn.disabled=false; }
   }
-  $('openNotifBtn')?.addEventListener('click', ()=>{ loadNotifications(); loadPushState(); if(window.bootstrap) new bootstrap.Modal($('notifModal')).show(); });
+  $('openNotifBtn')?.addEventListener('click', ()=>{ loadNotifications(); loadPushState(); const modalEl=$('notifModal'); if(window.bootstrap && modalEl) bootstrap.Modal.getOrCreateInstance(modalEl).show(); });
   $('markAllReadBtn')?.addEventListener('click', markAllRead);
   $('enablePushBtn')?.addEventListener('click', enablePush);
 

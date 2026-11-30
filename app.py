@@ -385,6 +385,24 @@ def _timetable_version_id(class_name, on_date=None):
     except Exception:
         return None
 
+def _timetable_version_row_by_id(version_id):
+    try: vid=int(version_id)
+    except Exception: return None
+    conn=_db(); c=conn.cursor()
+    try:
+        c.execute("""SELECT id,class_name,semester_id,version_no,effective_from,effective_to,
+                            timetable_json,reference_path,reference_name,is_active,created_by,created_at,updated_at,notes,hidden,hidden_at,hidden_by
+                     FROM timetable_versions WHERE id=? AND COALESCE(hidden,0)=0""",(vid,))
+        row=c.fetchone()
+        if not row: return None
+        keys=['id','class_name','semester_id','version_no','effective_from','effective_to',
+              'timetable_json','reference_path','reference_name','is_active','created_by','created_at','updated_at','notes','hidden','hidden_at','hidden_by']
+        return dict(zip(keys,row))
+    except Exception:
+        return None
+    finally:
+        conn.close()
+
 def load_timetable(class_name, on_date=None):
     """Load the timetable effective on a date; fall back to the legacy JSON file."""
     version=_timetable_version_row(class_name,on_date)
@@ -2034,9 +2052,11 @@ def api_timetable_versions_student_staff():
     sem, by=_resolve_batch_sem_from_request()
     sem_id=int(sem['id']) if sem and sem.get('id') else None
     rows=_timetable_version_rows(cls or None,sem_id,include_hidden=(session.get('role')=='admin'))
+    rows=sorted(rows,key=lambda r:((r.get('effective_from') or r.get('created_at') or ''),int(r.get('version_no') or 0),int(r.get('id') or 0)))
     return jsonify({'ok':True,'class':cls,'semester':_semester_json(sem) if sem else None,
                     'versions':[{'id':r['id'],'version_no':r['version_no'],'is_active':int(r.get('is_active') or 0),
-                                 'published_at':r.get('published_at') or r.get('created_at') or ''} for r in rows]})
+                                 'effective_from':r.get('effective_from') or '', 'effective_to':r.get('effective_to') or '',
+                                 'status':('current' if int(r.get('is_active') or 0)==1 else _timetable_version_status(r)), 'created_at':r.get('created_at') or ''} for r in rows]})
 
 @app.route('/api/admin/timetable/versions/<int:version_id>', methods=['GET'])
 @admin_required
@@ -5892,10 +5912,14 @@ def api_student_dashboard():
     tt=None
     if ver_id and class_name:
         try:
-            vr=_timetable_version_row(int(ver_id))
+            vr=_timetable_version_row_by_id(int(ver_id))
             if vr and str(vr.get('class_name') or '').upper()==class_name.upper():
-                obj=json.loads(vr.get('json_data') or '{}')
+                obj=json.loads(vr.get('timetable_json') or '{}')
                 tt=obj if isinstance(obj,dict) else None
+                try:
+                    emap=_student_elective_map(student[0], class_name, int(ver_id))
+                except Exception:
+                    pass
         except Exception: tt=None
     if tt is None:
         tt=load_timetable(class_name) if class_name else None

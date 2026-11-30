@@ -1,6 +1,6 @@
 ﻿# PROJECT.md
 
-Last updated: 2026-11-27
+Last updated: 2026-11-30
 
 This file is the source of truth for continuing the ERP project in a new chat. Read this first, then run the verification commands near the bottom before making changes.
 
@@ -59,7 +59,7 @@ Batch-semester redesign (Phases 1-5) is implemented: batches 2023-27/2024-28/202
 - Manual attendance supports class, date, period 1-7, statuses Present/Absent/N/OD/Late/Medical Leave, plus `-` to reset a period to unmarked.
 - OD workflow supports submission, advisor/HOD review, proof, expiry, cancellation/reversal, and student history. OD/Medical review pages and APIs are accessible to admin/HOD/advisor; plain staff are blocked/hidden; students keep submission/history access.
 - Medical leave workflow supports mandatory certificates, advisor then HOD review, automatic attendance crediting, HOD cancellation/reversal, student cancellation, review/history views, and contact-only advisor coordination (no online notifications).
-- Student dashboard analytics now include a threshold warning, goal calculator, monthly heatmap, subject/elective breakdown, today/next class; student Export CSV removed by product decision. `Medical Leave` is credited like Present/Late/OD.
+- Student analytics are split: the dashboard shows overview, today/next classes from timetable, period-by-period attendance, heatmap, goal calculator, and an in-page timetable; `/attendance_summary` holds detailed KPIs, threshold warning, and day/OD/Late/Medical Leave details. Student dashboard Export CSV was removed by product decision. Overall % uses credited periods divided by total scheduled working periods. `Medical Leave` is credited like Present/Late/OD.
 - Student dashboard is rebuilt and now loads its assets correctly.
 - Reports and defaulter exports exist.
 - Reports and records support role-scoped insights. Admin/HOD see all classes/staff/sessions. Class advisor sees own class including timetable-assigned subjects/staffs. Plain staff see only handled/submitted sessions and no staff-vs-staff comparison. Comparison modes: Class/Student/Period/Subject for staff; Staff-vs-staff added for admin/HOD/advisor. Reports KPIs are baseline (scoped rows before absence/entity filters); comparison/table/chart rows reflect active filters.
@@ -69,13 +69,14 @@ Batch-semester redesign (Phases 1-5) is implemented: batches 2023-27/2024-28/202
 - Phase 7 scale verification passed with a synthetic 75-student roster: 60 recognized students were collapsed into 60 rows, unknown groups were deduplicated/capped, and a 75-row face-attendance submit completed successfully.
 - Redesign Phase 1 added student batch/study-year fields, filterable/sortable admin student list, a read-only per-student attendance page, and removed the remaining legacy attendance UI sections.
 - Wave 1 added optional student roles with `Rep` badges, expanded staff management with extended profiles/archive status, and redesigned settings/audit pages.
-- Role-aware navigation: students see Dashboard / My Academics / OD / Medical / Alerts / Profile / Logout; staff/HOD see their operational pages plus Medical Review for HOD/advisor; admin additionally sees Semesters and Face Attendance.
+- Role-aware navigation: students see Dashboard / Attendance Summary / My Timetable / OD / Medical / Alerts / Profile / Logout; staff/HOD see their operational pages plus Medical Review for HOD/advisor; admin additionally sees Semesters and Face Attendance.
 - Admin-managed semesters (`semesters` table) with one current semester; legacy settings are seeded/synced for compatibility.
 - Student dashboard and staff reports/records accept a semester dropdown. Current semester runs start..today; completed semester runs start..last scheduled working day.
-- Student dashboard stats now use the full scheduled semester grid: unmarked past periods show `-` and are excluded from totals, future periods remain Not Marked, `N` counts as absent, and percentages use explicitly marked periods only.
+- Student dashboard stats now use the full scheduled semester grid: unmarked past periods show `-` and are excluded from totals, future periods remain Not Marked, `N` counts as absent, and Overall % = credited periods / total scheduled working periods.
 - Unmarked `-` rows are persisted by a background worker with idempotent materialization; edit windows enforce class-date 06:00 to day-15 22:00, admin/HOD corrections until semester end, and reject future writes.
 - Approved OD now applies date-by-date at/after 06:00 IST, defers future dates, and preserves explicit Present/Late.
-- Student dashboard overview UI cleaned: semester selector, concise range text, calendar moved into a collapsed panel, and marking-log modal shows real class/slot/source values.
+- Student dashboard overview UI cleaned: semester selector, concise range text, timetable with semester/version selectors, today/next classes from timetable, and marking-log modal shows real class/slot/source values. `/attendance_summary` and `/timetable` are canonical student routes; legacy `/student/...` and `/student_dashboard/...` paths redirect.
+- Student timetable versions: active version is labeled `(current)` and auto-selected; older versions remain selectable as `vN (past) - dd/mm/yyyy`; labels use `effective_from` (no timestamp), and `version_id` loads that version's timetable plus version-scoped elective labels.
 - Notification infrastructure exists:
   - `student_alerts`
   - `notification_outbox`
@@ -120,7 +121,7 @@ New shared files exist:
 `partials/erp_nav.html` provides role-aware navigation:
 - Admin: Dashboard, Students, Staff, Calendar, Timetable, Electives, Notifications, Settings, Audit, Records, Reports, Staff View, Profile, Logout
 - Staff/HOD: Dashboard, Take Attendance, Records, OD Review, Reports, Medical Review (HOD/advisor), Profile, Logout
-- Student: Dashboard, My Academics, OD, Medical, Alerts, Profile, Logout
+- Student: Dashboard, Attendance Summary, My Timetable, OD, Medical, Alerts, Profile, Logout
 
 **Migrated to `base.html` (all server-rendered 200):**
 
@@ -159,7 +160,7 @@ Verified recently:
 - Notification worker thread starts at app import.
 - `/sw.js` returns 200 with `Service-Worker-Allowed: /`.
 - `/api/push/public_key` returns `ok: false` when VAPID keys are absent (expected).
-- Student dashboard returns 200 and includes `erp.js`, `student_dashboard.js`, push and read-all controls.
+- Student dashboard returns 200 and includes `erp.js`, `student_dashboard.js`, alerts modal, push and read-all controls. `/attendance_summary` and `/timetable` return 200.
 - Inactive student session:
   - page request redirects to `/login`
   - API request returns 401 with `Account is inactive. Contact the administrator.`
@@ -167,7 +168,7 @@ Verified recently:
 - All main pages return 200 after base migration:
   - Admin: `/`, `/add_student`, `/admin/students`, `/admin/students/7/edit`, `/admin/staff`, `/admin/calendar`, `/admin/timetable`, `/admin/electives`, `/admin/notifications`, `/admin/settings`, `/admin/audit`, `/staff_monitor`, `/reports`, `/attendance_record`, `/take_attendance`, `/admin/face_attendance`, `/od`, `/medical`, `/profile`
   - Staff: `/staff_monitor`, `/reports`, `/attendance_record`, `/take_attendance`, `/od`, `/medical`, `/profile`
-  - Student: `/student_dashboard`, `/profile`, `/od`, `/medical`
+  - Student: `/student_dashboard`, `/attendance_summary`, `/timetable`, `/profile`, `/od`, `/medical`
 - `/api/timetables` returns both classes when called as admin.
 - Student `/api/student/dashboard` returns 200.
 - Temporary elective mapping test confirmed the student timetable displays the selected option. The temporary row was deleted after the test.
@@ -384,7 +385,7 @@ Still pending:
 ### Phase 2A - Role-aware navigation (completed)
 
 - `templates/partials/erp_nav.html` now branches on role instead of treating every non-admin as staff.
-- Students get Dashboard / My Academics / OD / Alerts / Profile / Logout; `/od` and `/profile` no longer show staff links to students.
+- Students get Dashboard / Attendance Summary / My Timetable / OD / Medical / Alerts / Profile / Logout; `/od` and `/profile` no longer show staff links to students.
 - Staff/HOD get Dashboard / Take Attendance / Records / OD / Reports. Admin additionally gets Semesters.
 - Verified via Flask test client: student `/student_dashboard`, `/od`, `/profile`; admin `/admin/semesters`, reports, records.
 
@@ -396,11 +397,11 @@ Still pending:
 - `api_student_dashboard` now:
   - resolves a selected `semester_id` (current = start..today, completed = start..last scheduled working day, holidays skipped, `working_day_override` honored; if a semester has no start date, falls back to the earliest session date in the last 180 days, else today);
   - builds the full scheduled date x period grid for the semester;
-  - marks unmarked periods whose slot ended as default `Absent` (`source='auto_absent'`), while today's future periods stay `Not Marked`;
-  - computes working days, present days, absent days, scheduled periods, counted periods, OD/Late, auto-absent, and percentage;
+  - stores scheduled unmarked periods as `-` after the class-date marking window opens, while future/not-due periods are `Not Marked`;
+  - computes working days, present days, absent days, scheduled periods, credited periods, OD/Late/Medical, unmarked periods, and scheduled-denominator percentage;
   - returns semester options and full class/slot/source data for the detail modal.
 - Staff `/reports` and `/attendance_record` accept a semester dropdown. Reports resolve the semester window server-side.
-- Student dashboard UI: semester selector, concise semester range, calendar moved to a collapsed "Upcoming academic calendar" panel, and cleaned marking-log modal.
+- Student dashboard UI: semester selector, concise semester range, timetable with semester/version selectors, today/next classes derived from timetable, and cleaned marking-log modal.
 
 Verification: `python -m py_compile app.py` passes; a 33-check temporary-DB smoke test passed (student dashboard keys/grid, synthetic cell class, role nav, admin semester create/delete, reports/records semester dropdowns).
 
@@ -488,7 +489,7 @@ Verification: `python -m py_compile app.py` passes; a 33-check temporary-DB smok
 - Workflow is Advisor â†’ HOD. Approved leave applies date-by-date when due, waits for future dates, credits `Medical Leave`/`medical_workflow`, and preserves explicit Present/Late/OD. HOD can cancel approved leave until the period is over; cancellation reverts credited entries to Absent. Students can cancel pending/advisor-approved requests.
 - `/medical` provides student submission/history, advisor/HOD review queues, certificate access, and role-scoped history. Admin can view history/certificates for audit but does not approve. Advisor contact is a contact card only; no online notifications.
 - Take Attendance shows `Medical Leave` and locks medical entries for non-HOD/Admin staff. HOD/Admin may correct them while the edit window allows.
-- Student dashboard analytics include goal calculator, monthly heatmap, 75% threshold warning, subject/elective breakdown, today/next class, and CSV export. Medical Leave counts as credited attendance. `/student/export_csv` was added.
+- Student attendance summary includes goal calculator, monthly heatmap, 75% threshold warning, period-by-period attendance, today/next class, and Present/Absent/OD-Late-ML details. Medical Leave counts as credited attendance. Student dashboard CSV export was removed by product decision; `/student/export_csv` remains as a legacy endpoint only.
 - Verification: `phase5_medical_check.py` passed `46/46` on a temporary DB with a fixed IST clock. It covers validation, active-request enforcement, role scoping, approvals, due/future application, locks, dashboard/CSV crediting, certificates, cancellation/reversal, rejection, history, and page/nav rendering.
 
 ### Local Phase 6 - Admin webcam and video attendance (completed)
@@ -587,10 +588,10 @@ Confirm actual passwords and ids by querying the DB if seeding has changed. Neve
 - `templates/medical.html`: student medical request/history, advisor/HOD review queue, certificate links, and cancel/review actions.
 - `templates/reports.html`: Phase 4 insights dashboard with absence filters, summary cards, status donut, comparison chart/table, and student attendance table.
 - `templates/attendance_record.html`: Phase 4 staff-scoped period log/student summary with absence filter.
-- `templates/student_dashboard.html`: student dashboard with goal calculator, monthly heatmap, threshold warning, subject/elective breakdown, today/next class, and export.
+- `templates/student_dashboard.html`: dashboard with goal calculator, monthly heatmap, period-by-period attendance, today/next classes, and in-page timetable; detailed analytics live in `templates/student_attendance_summary.html`.
 - `templates/login.html`: standalone 3-tab login shell.
 - `static/js/erp.js`: `erp.esc`, `erp.toast`, `erp.fetchJSON`, `erp.setLoading`, `erp.repBadge`, `erp.repText`.
-- `static/js/student_dashboard.js`: dashboard data, alerts, read-all, push subscribe, goal calculator, monthly heatmap, subject/elective breakdown, threshold warning, and export binding.
+- `static/js/student_dashboard.js`: dashboard data, alerts/read-all/push subscribe, goal calculator, monthly heatmap, period-by-period grid, and timetable semester/version selection and rendering.
 - `static/sw.js`: service worker for Web Push.
 - `static/css/erp.css`: ERP design system.
 - `requirements.txt`: Python dependencies.
@@ -639,8 +640,11 @@ Confirm actual passwords and ids by querying the DB if seeding has changed. Neve
   - `/api/timetable/cell`
 - Student:
   - `/student_dashboard`
+  - `/attendance_summary`
+  - `/timetable`
   - `/api/student/dashboard`
-  - `/student/export_csv`
+  - `/api/timetable/versions`
+  - `/student/export_csv` (legacy endpoint; no dashboard UI)
   - `/student_notifications`
   - `/api/student/alerts/<id>/read`
   - `/api/student/alerts/read_all`

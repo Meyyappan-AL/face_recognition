@@ -2,14 +2,14 @@ document.addEventListener('DOMContentLoaded',()=>{
   const $=id=>document.getElementById(id);
   const esc=s=>(s??'').toString().replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
   const msg=(t,c='text-muted')=>{const e=$('sumMsg'); if(e){e.className='small mb-2 '+c; e.textContent=t;}};
-  let selectedSemester=null,lastOverview=null,detailData={days:[],days_present:[],days_absent:[],overall:[],od_ml:[]}, detailKind='days', detailRows=[];
+  let selectedSemester=null,lastOverview=null,detailData={days:[],days_present:[],days_absent:[],overall:[],hours:[],od_ml:[]}, detailKind='days', detailRows=[];
   function fmtDate(iso){ if(!iso) return '-'; const d=new Date(iso+'T00:00:00'); if(isNaN(d)) return iso; return d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}); }
   function renderGoal(o){
     const el=$('goalResult'), targetEl=$('goalTarget'); if(!el||!targetEl) return;
     const target=Math.max(0,Math.min(100,Number(targetEl.value)||0));
     const attended=Number(o.present_periods||0)+Number(o.late_periods||0)+Number(o.od_periods||0)+Number(o.medical_periods||0);
-    const total=Number(o.total_periods_marked||0);
-    if(!target||!total){el.textContent='Not enough marked periods yet for a goal estimate.';return;}
+    const total=Number(o.scheduled_periods||o.total_periods_marked||0);
+    if(!target||!total){el.textContent='Not enough scheduled periods yet for a goal estimate.';return;}
     const pct=(attended*100/total);
     if(pct>=target){ const canMiss=Math.max(0,Math.floor(attended*100/target)-total); el.innerHTML=`You are at <strong>${pct.toFixed(2)}%</strong>. You can miss up to <strong>${canMiss}</strong> more counted period(s) and stay at/above <strong>${target}%</strong>.`; }
     else if(target>=100){ el.innerHTML=`You are at <strong>${pct.toFixed(2)}%</strong>. Attend all remaining counted periods to reach <strong>100%</strong>.`; }

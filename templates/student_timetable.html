@@ -33,7 +33,7 @@ document.addEventListener('DOMContentLoaded', async ()=>{
   let semesters=[], selectedSem=null;
   function msg(t,c='text-muted'){ const e=$('ttMsg'); e.className='small mb-2 '+c; e.textContent=t; }
   async function loadVersions(semId){
-    function fmtVerDate(v){ const raw=v.published_at||v.created_at||''; const m=String(raw).match(/^(\d{4})-(\d{2})-(\d{2})/); return m?`${m[3]}/${m[2]}/${m[1]}`:(raw?String(raw).slice(0,10):''); }
+    function fmtVerDate(v){ const raw=v.effective_from||v.created_at||''; const m=String(raw).match(/^(\d{4})-(\d{2})-(\d{2})/); return m?`${m[3]}/${m[2]}/${m[1]}`:(raw?String(raw).slice(0,10):''); }
     const vSel=$('verSelect'); vSel.innerHTML='';
     const sem=semesters.find(s=>String(s.id)===String(semId))||{};
     const cls='{{ (student_info.class or '')|e }}'; if(!cls){ vSel.innerHTML='<option value="">Current version</option>'; return; }
@@ -45,8 +45,8 @@ document.addEventListener('DOMContentLoaded', async ()=>{
       const d=await r.json().catch(()=>({}));
       const vers=d.versions||[];
       if(!vers.length){ vSel.innerHTML='<option value="">Current version</option>'; return; }
-      vers.forEach(v=>{ const o=document.createElement('option'); o.value=v.id; const dt=fmtVerDate(v); o.textContent=`v${v.version_no}${v.is_active?' (current)':''}${dt?' - '+dt:''}`; vSel.appendChild(o); });
-      const cur=vers.find(v=>v.is_active)||vers[vers.length-1]; if(cur) vSel.value=String(cur.id);
+      vers.forEach(v=>{ const o=document.createElement('option'); o.value=v.id; const dt=fmtVerDate(v); o.textContent=`v${v.version_no}${v.status?' ('+v.status+')':''}${dt?' - '+dt:''}`; vSel.appendChild(o); });
+      const cur=vers.find(v=>v.status==='current')||vers.find(v=>v.is_active)||vers[vers.length-1]; if(cur) vSel.value=String(cur.id);
     }catch(e){ vSel.innerHTML='<option value="">Current version</option>'; }
   }
 

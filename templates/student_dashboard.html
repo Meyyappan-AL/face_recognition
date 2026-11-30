@@ -43,10 +43,10 @@
       <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#stuNav"><span class="navbar-toggler-icon"></span></button>
       <div class="collapse navbar-collapse" id="stuNav">
         <ul class="navbar-nav me-auto mb-2 mb-lg-0 erp-nav">
-          <li class="nav-item"><a class="nav-link active" href="#homeSec" data-target="homeSec">Dashboard</a></li>
-          <li class="nav-item"><a class="nav-link" href="#academicsSec" data-target="academicsSec">My Academics</a></li>
-          <li class="nav-item"><a class="nav-link" href="#timetableSec" data-target="timetableSec">My Timetable</a></li>
-          <li class="nav-item"><a class="nav-link" href="#" id="openOdNav">OD Request</a></li>
+          <li class="nav-item"><a class="nav-link active" href="/student_dashboard">Dashboard</a></li>
+          <li class="nav-item"><a class="nav-link" href="/attendance_summary">Attendance Summary</a></li>
+          <li class="nav-item"><a class="nav-link" href="/timetable">My Timetable</a></li>
+          <li class="nav-item"><a class="nav-link" href="/od">OD Request</a></li>
           <li class="nav-item"><a class="nav-link" href="/medical">Medical Leave</a></li>
         </ul>
         <div class="d-flex gap-2 flex-wrap align-items-center">
@@ -146,6 +146,19 @@
   </div>
 {% endblock %}
 {% block modals %}
+<div class="modal fade" id="notifModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">Alerts</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <div id="pushStatus" class="alert alert-light border py-2 small d-none"></div>
+        <div class="d-flex justify-content-end mb-2"><button type="button" class="btn btn-outline-primary btn-sm" id="enablePushBtn">Enable push alerts</button></div>
+        <div id="notifList"><div class="text-muted">Loading...</div></div>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-outline-secondary btn-sm" id="markAllReadBtn">Mark all as read</button><button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button></div>
+    </div>
+  </div>
+</div>
 <!-- Marking / Detection Log Modal -->
 <div class="modal fade" id="logModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
