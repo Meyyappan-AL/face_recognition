@@ -1,6 +1,6 @@
 ﻿# PROJECT.md
 
-Last updated: 2026-11-30
+Last updated: 2026-12-01
 
 This file is the source of truth for continuing the ERP project in a new chat. Read this first, then run the verification commands near the bottom before making changes.
 
@@ -57,14 +57,18 @@ Batch-semester redesign (Phases 1-5) is implemented: batches 2023-27/2024-28/202
   - Records and reports
   - Webcam/video face attendance
 - Manual attendance supports class, date, period 1-7, statuses Present/Absent/N/OD/Late/Medical Leave, plus `-` to reset a period to unmarked.
-- OD workflow supports submission, advisor/HOD review, proof, expiry, cancellation/reversal, and student history. OD/Medical review pages and APIs are accessible to admin/HOD/advisor; plain staff are blocked/hidden; students keep submission/history access.
+- OD workflow supports submission, advisor/HOD review, proof, expiry, cancellation/reversal, and student history. OD/Medical review pages and APIs are accessible to admin/HOD/class-advisor (advisor with an assigned class); plain staff are blocked/hidden; students keep submission/history access.
 - Medical leave workflow supports mandatory certificates, advisor then HOD review, automatic attendance crediting, HOD cancellation/reversal, student cancellation, review/history views, and contact-only advisor coordination (no online notifications).
 - Student analytics are split: the dashboard shows overview, today/next classes from timetable, period-by-period attendance, heatmap, goal calculator, and an in-page timetable; `/attendance_summary` holds detailed KPIs, threshold warning, and day/OD/Late/Medical Leave details. Student dashboard Export CSV was removed by product decision. Overall % uses credited periods divided by total scheduled working periods. `Medical Leave` is credited like Present/Late/OD.
 - Student dashboard is rebuilt and now loads its assets correctly.
 - Reports and defaulter exports exist.
 - Reports and records support role-scoped insights. Admin/HOD see all classes/staff/sessions. Class advisor sees own class including timetable-assigned subjects/staffs. Plain staff see only handled/submitted sessions and no staff-vs-staff comparison. Comparison modes: Class/Student/Period/Subject for staff; Staff-vs-staff added for admin/HOD/advisor. Reports KPIs are baseline (scoped rows before absence/entity filters); comparison/table/chart rows reflect active filters.
 - Attendance Records redesigned with batch/sem/class/date-range/period/absence filters, baseline KPI cards, threshold-based defaulters, filtered-scope note, and Export CSV kept.
-- Classroom/take-attendance is role-aware: staff see only assigned class-periods for selected date, advisor can mark any period in own class, admin/HOD can mark by selecting class+roster. UI shows clear empty states and submit rejects cross-class student IDs.
+- Classroom/take-attendance is role-aware: the class dropdown is date-scoped to classes where the user has an assigned period, the period dropdown is populated only with allowed periods for the selected class/date, advisor can mark any period in own class, admin/HOD can mark any period, and empty class/period states use professional guidance text. Submit rejects cross-class student IDs.
+- Attendance Records and period CSV export resolve batch/semester context by `semester_id` (not ambiguous `sem_no`), hide legacy unbatched semesters, and keep exact custom dates separate from generated range dates. Empty date inputs no longer pin stale dates from the displayed range. The range note shows the active batch/semester and computed dates, and the Rows KPI splits counted vs unmarked rows.
+- User-facing batch semester labels are `Sem n - Odd/Even SEM yyyy-yyyy`, with academic-year start `batch_start_year + floor(sem_no/2)` (e.g., 2024 batch: S1 = 2024-2025, S2/S3 = 2025-2026, S5 = 2026-2027). Records labels use these batch-aware labels.
+- OD/Medical nav, dashboard cards, routes, and APIs are hidden/blocked for plain staff and for advisors without an assigned class; HOD, admins, and class advisors retain review access.
+- Semester windows treat a batch semester as current when today falls inside its configured start/end dates even if the row's legacy `is_current` flag is false, so current-semester records run start..today and completed semesters end on the last scheduled working day.
 - Admin face attendance runs locally: one-student-at-a-time webcam capture, 550 MB classroom video upload with background processing, student/unknown deduplication, low-confidence flags, manual unknown-face assignment, and review-before-submit. Uploaded videos are deleted after review.
 - Phase 7 scale verification passed with a synthetic 75-student roster: 60 recognized students were collapsed into 60 rows, unknown groups were deduplicated/capped, and a 75-row face-attendance submit completed successfully.
 - Redesign Phase 1 added student batch/study-year fields, filterable/sortable admin student list, a read-only per-student attendance page, and removed the remaining legacy attendance UI sections.
@@ -206,6 +210,8 @@ Verified recently:
 - Wave 4 adds print rules for reports, records, and the student grid, plus a student dashboard footer update and subject-bar colors based on the configured threshold.
 - Wave 4 verification: `python -m py_compile app.py model.py`, `git diff --check`, `node --check static/js/student_dashboard.js`, `wave4_smoke.py` `18/18`, Wave 2 `28/28`, Wave 1 `29/29`, redesign check all passed, timetable `15/15`, elective migration `1/1`, electives `17/17`, insights `23/23`, medical `46/46`, face `36/36`, and Phase A/B `33/33` passed. Phase 7 reported `28/29` and Phase C/D `18/19` only for the known pre-existing crop-file and overlapping-real-DB smoke caveats.
 - Remaining Wave 4 verification is manual browser CSV comparison, filter carry-over, print preview, mobile layout, and camera/accuracy checks on the deployment machine.
+- Classroom/records hardening verification: a temporary-DB smoke test passed `65` checks for the new batch semester label formula, plain-staff vs HOD/advisor/admin OD/Medical visibility and API blocking, date-scoped classroom classes/periods, server-side disallowed-submit rejection, allowed classroom submits, dynamic period options, Records `semester_id`/custom-date/current-window behavior, all absence filters, CSV exports, and inline-script syntax. `python -m py_compile app.py model.py` and `git diff --check` also pass.
+- Remaining manual QA for classroom/records: hard-refresh the browser and visually confirm the new class/period dropdown sequence, empty-state text, semester labels, and custom-date clearing behavior.
 
 Important current local data state:
 

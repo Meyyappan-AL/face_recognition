@@ -18,7 +18,7 @@
   <div class="card erp-card p-3 mb-3 no-print">
     <form class="row g-2" method="get">
       <input type="hidden" name="batch_start_year" value="{{ batch_start_year or '' }}">
-      <div class="col-6 col-md-3"><select name="sem_no" class="form-select form-select-sm"><option value="">All semesters</option>{% for s in semesters %}{% if s.sem_no %}<option value="{{ s.sem_no }}" {% if request.args.get('sem_no','')|string == s.sem_no|string %}selected{% endif %}>Sem {{ s.sem_no }} | {{ s.label }}{% if s.start_date %} ({{ s.start_date }} to {{ s.end_date }}){% endif %}</option>{% endif %}{% endfor %}</select></div>
+      <div class="col-6 col-md-3"><select name="sem_no" class="form-select form-select-sm"><option value="">All semesters</option>{% for s in semesters %}{% if s.sem_no %}<option value="{{ s.sem_no }}" {% if request.args.get('sem_no','')|string == s.sem_no|string %}selected{% endif %}>{{ s.label }}{% if s.start_date %} ({{ s.start_date }} to {{ s.end_date }}){% endif %}</option>{% endif %}{% endfor %}</select></div>
       <div class="col-6 col-md-2"><input class="form-control form-control-sm" type="date" name="from" value="{{ date_from }}"></div>
       <div class="col-6 col-md-2"><input class="form-control form-control-sm" type="date" name="to" value="{{ date_to }}"></div>
       <div class="col-6 col-md-2"><select name="status" class="form-select form-select-sm"><option value="">All statuses</option>{% for st in ['Present','Absent','N','Late','OD','Medical Leave','-'] %}<option value="{{ st }}" {% if status == st %}selected{% endif %}>{{ st }}</option>{% endfor %}</select></div>

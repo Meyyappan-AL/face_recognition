@@ -27,8 +27,7 @@
         <div class="col-md-2">
           <label class="form-label small mb-1">Period</label>
           <select id="period" class="form-select form-select-sm">
-            <option value="">Select</option>
-            {% for p in range(1,8) %}<option value="{{ p }}">Period {{ p }}</option>{% endfor %}
+            <option value="">Select period</option>
           </select>
           <div class="form-text small" id="periodHint"></div>
         </div>
@@ -81,30 +80,39 @@ function setMsg(t,cls='text-muted'){$('msg').className='small mt-2 '+cls; $('msg
     $('rosterTitle').textContent='Student Roster';
     $('rosterBody').innerHTML=`<tr><td colspan="7" class="text-muted small">${esc(msg||'Load a period to view students.')}</td></tr>`;
   }
+  const ALL_PERIODS=[1,2,3,4,5,6,7];
+  function fillPeriodOptions(list, enabled){
+    const pSel=$('period'); const cur=Number(pSel.value||0);
+    pSel.innerHTML='<option value="">Select period</option>'+list.map(p=>`<option value="${p}">Period ${p}</option>`).join('');
+    pSel.disabled=!enabled;
+    if(cur && list.includes(cur)) pSel.value=String(cur);
+    else if(list.length===1) pSel.value=String(list[0]);
+    else pSel.value='';
+  }
   function showAllowedState(d){
     const cls=$('className').value;
-    const pSel=$('period');
-    const allowed=(d.allowed_periods||d.periods||[]).filter(p=>p.allowed!==false).map(p=>Number(p.period));
-    pSel.querySelectorAll('option').forEach(o=>{ if(!o.value) return; const p=Number(o.value); const ok=!cls ? true : allowed.includes(p); o.disabled=!ok; });
-    if(pSel.value && cls && !allowed.includes(Number(pSel.value))) pSel.value='';
-    if(!pSel.value && allowed.length===1) pSel.value=String(allowed[0]);
-    $('loadBtn').disabled = !(cls && pSel.value && allowed.includes(Number(pSel.value)));
+    const privileged=d.scope==='all';
+    const allowed=privileged?ALL_PERIODS:(d.allowed_periods||[]).map(p=>Number(p.period)).filter(Boolean);
+    fillPeriodOptions(privileged?ALL_PERIODS:(cls?allowed:[]), !!cls);
+    const p=Number($('period').value||0);
+    $('loadBtn').disabled=!(cls && p && (privileged || allowed.includes(p)));
     if(!d.classes || !d.classes.length){
-      pSel.disabled=true; $('loadBtn').disabled=true; clearRoster('No classes scheduled.');
-      $('periodMeta').innerHTML=`<div class="alert alert-light border mb-0 py-2 small">${esc(d.message||'No classes scheduled for you on the selected date.')}</div>`;
-      return;
-    }
-    pSel.disabled=!cls;
-    if(cls && !allowed.length){
-      $('loadBtn').disabled=true; clearRoster('No periods available.');
-      $('periodMeta').innerHTML=`<div class="alert alert-warning border mb-0 py-2 small">${esc(d.message||'No periods available for you in this class on the selected date.')}</div>`;
+      clearRoster(d.scope==='all'?'No classes configured.':'No classes assigned for this date.');
+      const title=d.scope==='all'?'No classes configured':'No classes assigned for this date';
+      $('periodMeta').innerHTML=`<div class="alert alert-light border mb-0 py-3 small"><div class="fw-semibold mb-1">${esc(title)}</div><div class="text-muted">${esc(d.message||'No classes are assigned to you for this date. Choose another date or contact the timetable coordinator.')}</div></div>`;
       return;
     }
     if(!cls){
-      $('loadBtn').disabled=true; clearRoster('Select a class and period.');
-      $('periodMeta').innerHTML='<div class="small text-muted">Select a class and period to load the roster.</div>';
+      clearRoster('Select one of your assigned classes to begin.');
+      $('periodMeta').innerHTML='<div class="small text-muted">Choose an assigned class to view its available periods.</div>';
       return;
     }
+    if(!allowed.length){
+      clearRoster('No periods assigned for this class/date.');
+      $('periodMeta').innerHTML=`<div class="alert alert-warning border mb-0 py-3 small"><div class="fw-semibold mb-1">No periods available</div><div class="text-muted">${esc(d.message||'No periods are assigned to you for this class on the selected date.')}</div></div>`;
+      return;
+    }
+    $('periodMeta').innerHTML='<div class="small text-muted">Select an available period to load the roster.</div>';
   }
   async function loadAllowed(){
     try{
@@ -116,6 +124,7 @@ function setMsg(t,cls='text-muted'){$('msg').className='small mt-2 '+cls; $('msg
         clsSel.innerHTML=['<option value="">Select class</option>'].concat(d.classes.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`)).join('');
         if(curCls && d.classes.includes(curCls)) clsSel.value=curCls;
         else if(!curCls && d.classes.length===1) clsSel.value=d.classes[0];
+        else if(curCls) clsSel.value='';
       }
       showAllowedState(d);
     }catch(e){ setMsg('Could not load allowed classes/periods.','text-danger'); }
@@ -134,9 +143,9 @@ async function loadCell(){
        ${d.calendar_blocked?`<div class="text-danger small mt-1">${esc(d.calendar_reason||'Blocked by academic calendar')}</div>`:''}`
     : `<span class="text-danger">${esc(d.error||'Timetable cell not found for selected period.')}</span>`;
 }
-$('attDate').addEventListener('change', async()=>{ clearRoster('Date changed. Load a period to view students.'); await loadAllowed(); await loadCell(); });
-$('className').addEventListener('change', async()=>{ clearRoster('Class changed. Load a period to view students.'); await loadAllowed(); await loadCell(); });
-$('period').addEventListener('change', async()=>{ clearRoster('Period changed. Load roster.'); await loadCell(); const d={classes:[...$('className').options].map(o=>o.value).filter(Boolean), allowed_periods:[...$('period').options].filter(o=>o.value&&!o.disabled).map(o=>({period:Number(o.value),allowed:true}))}; showAllowedState(d); });
+$('attDate').addEventListener('change', async()=>{ clearRoster('Date changed. Load a period to view students.'); $('period').value=''; await loadAllowed(); await loadCell(); });
+$('className').addEventListener('change', async()=>{ clearRoster('Class changed. Load a period to view students.'); $('period').value=''; await loadAllowed(); await loadCell(); });
+$('period').addEventListener('change', async()=>{ clearRoster('Period changed. Load roster.'); $('loadBtn').disabled=!($('className').value&&$('period').value); await loadCell(); });
 loadAllowed().then(loadCell);
 
 function render(){

@@ -203,7 +203,7 @@ def sem_odd_even(sem_no):
 def sem_academic_year(batch_start_year, sem_no):
     try:
         by=int(batch_start_year); sn=int(sem_no)
-        ay_start=by + ((sn-1)//2)
+        ay_start=by + (sn//2)
         return f"{ay_start}-{ay_start+1}"
     except Exception:
         return ''
@@ -4040,13 +4040,25 @@ def attendance_record():
     dfrom,dto=_clean_date_pair(request.args.get('from'),request.args.get('to'))
     absence=(request.args.get('absence') or 'any').strip().lower()
     if absence not in ('any','full_day','partial_day','period_wise','none'): absence='any'
+    by_raw=request.args.get('batch_start_year'); sem_no_raw=request.args.get('sem_no')
+    try: by=int(by_raw) if by_raw not in (None,'') else None
+    except Exception: by=None
     sem_id=(request.args.get('semester_id') or '').strip()
     sem=_semester_by_id(sem_id) if sem_id else None
-    sem_no_raw=request.args.get('sem_no'); by_raw=request.args.get('batch_start_year')
-    if not sem and sem_no_raw not in (None,'') and by_raw not in (None,''):
-        try: sem=_batch_semester_row(int(by_raw),int(sem_no_raw))
+    if by is None and cls:
+        info=parse_cohort_class(cls)
+        if info: by=info.get('batch_start_year')
+    if not sem and sem_no_raw not in (None,'') and by is not None:
+        try: sem=_batch_semester_row(int(by),int(sem_no_raw))
         except Exception: sem=None
-    if sem and not dfrom and not dto:
+    if sem and sem.get('batch_start_year') is not None:
+        try: by=int(sem.get('batch_start_year'))
+        except Exception: pass
+    if dfrom or dto:
+        report_from,report_to=dfrom,dto
+    elif period in ('daily','weekly','monthly'):
+        report_from,report_to=_report_period_bounds(period)
+    elif sem:
         sd1,sd2=_semester_window(sem, cls or None); report_from=sd1.isoformat(); report_to=sd2.isoformat()
     else:
         report_from,report_to=_report_date_range(period,dfrom,dto)
@@ -4125,13 +4137,6 @@ def attendance_record():
     if not _is_admin_scope(): note+=' Staff view covers only sessions handled/submitted by you.'
     if absence!='any': note+=' Absence filter active: table/summary rows are filtered; KPI percentages use the filtered counted rows shown here.'
     role=session.get('role') or 'staff'
-    by=None
-    if by_raw not in (None,''):
-        try: by=int(by_raw)
-        except Exception: by=None
-    if by is None and cls:
-        info=parse_cohort_class(cls)
-        if info: by=info.get('batch_start_year')
     today_s=_today_ist_str()
     if by is not None:
         ensure_batch_semesters(by, actor=session.get('username') or 'system')
@@ -4139,17 +4144,24 @@ def attendance_record():
         sem_rows=_semester_rows(batch_start_year=by, include_legacy=False)
         sem_list=[_semester_json(x,batch_start_year=by,on_date=today_s) for x in sem_rows if role=='admin' or int(x.get('sem_no') or 0) in set(visible)]
     else:
-        sem_list=[_semester_json(x,on_date=today_s) for x in _semester_rows()]
+        sem_rows=_semester_rows(include_legacy=False)
+        sem_list=[_semester_json(x,batch_start_year=x.get('batch_start_year'),on_date=today_s) for x in sem_rows]
+        for item in sem_list:
+            if item.get('batch_label') and item.get('label'):
+                item['label']=f"{item['batch_label']} · {item['label']}"
     batches=[{'batch_start_year':b,'label':batch_label(b)} for b in BATCH_START_YEARS]
     erp_classes=sorted(get_classes(), key=lambda x:(str(x).upper()))
     if role!='admin' and not bool(session.get('is_hod')) and bool(session.get('is_advisor')) and session.get('advisor_class'):
         erp_classes=[session.get('advisor_class')]
+    unmarked_total=sum(1 for r in session_rows if _analytics_status_key(r[6])=='unmarked')
     summary={'students':students_count,'present_students':present_students,'absent_only':absent_only,'defaulters':defaulters,
              'counted':counted_total,'credited':credited_total,'absent':absent_total,'attendance_pct':attendance_pct,
-             'threshold':threshold,'note':note,'rows':len(session_rows)}
+             'threshold':threshold,'note':note,'rows':len(session_rows),'unmarked':unmarked_total}
+    selected_sem_label=(_semester_json(sem,batch_start_year=by,on_date=today_s) or {}).get('label') if sem else ''
+    scope_label=selected_sem_label or (f"{batch_label(by)} · all semesters" if by is not None else 'all semesters')
     return render_template('attendance_record.html', session_rows=session_rows, session_roles=session_roles, period=period, class_name=cls, report_rows=report_rows,
-                           semesters=sem_list, semester_id=(sem or {}).get('id'), absence=absence,
-                           date_from=report_from, date_to=report_to, erp_classes=erp_classes,
+                           semesters=sem_list, semester_id=(sem or {}).get('id'), selected_sem_label=selected_sem_label, scope_label=scope_label, absence=absence,
+                           date_from=report_from, date_to=report_to, filter_from=dfrom, filter_to=dto, erp_classes=erp_classes,
                            summary=summary,
                            batches=batches, batch_start_year=by, selected_sem_no=(int(sem_no_raw) if str(sem_no_raw or '').isdigit() else None))
 
@@ -4380,9 +4392,10 @@ def can_mark_period(class_name, date_str, period):
     role=session.get('role')
     cell=timetable_cell(class_name,date_str,period)
     disp=(cell or {}).get('display','')
+    adv_cls=canonical_class_name(session.get('advisor_class') or '') or (session.get('advisor_class') or '').strip()
     if role=='admin': return True,'Admin (universal)'
     if session.get('is_hod'): return True,'HOD override'
-    if session.get('is_advisor') and session.get('advisor_class')==class_name: return True,'Class advisor (own class, full day)'
+    if session.get('is_advisor') and adv_cls and adv_cls.upper()==(class_name or '').strip().upper(): return True,'Class advisor (own class, full day)'
     if cell and cell.get('options'):
         if _can_mark_elective(class_name,date_str,period,cell): return True,'Mapped elective staff/advisor'
         return False,f"Not assigned: {disp} (mapped elective staff, class advisor, HOD/admin only)."
@@ -4445,11 +4458,11 @@ def _attendance_allowed_payload(date_str, cls=''):
     allowed_periods=[p for p in periods if p.get('allowed')]
     message=''
     if not classes:
-        message='No classes are configured. Please contact the administrator.' if is_priv else 'No classes scheduled for you on the selected date.'
+        message='No classes are configured. Please contact the administrator.' if is_priv else 'No classes are assigned to you for this date. Choose another date or contact the timetable coordinator.'
     elif cls and not allowed_periods:
-        message='No periods available for you in this class on the selected date.'
+        message='No periods are assigned to you for this class on the selected date.'
     elif not cls and not is_priv:
-        message='Select a class to view available periods for the selected date.'
+        message='Choose one of your assigned classes to view available periods.'
     return {'ok':True,'date':date_str,'class':cls,'classes':classes,'periods':periods,'allowed_periods':allowed_periods,'scope':scope,'message':message}
 
 @app.route('/api/attendance/allowed')
@@ -5044,8 +5057,8 @@ def _is_hod_or_advisor():
 def _od_medical_allowed():
     role=(session.get('role') or '').lower()
     if role=='student': return True
-    if role=='admin' or session.get('is_hod') or session.get('is_advisor'): return True
-    return False
+    if role=='admin' or session.get('is_hod'): return True
+    return bool(session.get('is_advisor')) and bool((session.get('advisor_class') or '').strip())
 
 def _require_od_medical_access(api=False):
     if _od_medical_allowed(): return None
@@ -5295,7 +5308,7 @@ def _semester_window(semester, class_name=None, today=None):
     today=today or _now_ist().date()
     start=_parse_iso_date((semester or {}).get('start_date'))
     end=_parse_iso_date((semester or {}).get('end_date'))
-    is_current=bool((semester or {}).get('is_current'))
+    is_current=bool((semester or {}).get('is_current')) or bool(start and end and start<=today<=end)
     if is_current:
         d2=today
         if end and end<d2: d2=end
@@ -7251,12 +7264,21 @@ def download_period_csv():
     dfrom,dto=_clean_date_pair(request.args.get('from'),request.args.get('to'))
     absence=(request.args.get('absence') or 'any').strip().lower()
     if absence not in ('any','full_day','partial_day','period_wise','none'): absence='any'
+    by_raw=request.args.get('batch_start_year'); sem_no_raw=request.args.get('sem_no')
+    try: by=int(by_raw) if by_raw not in (None,'') else None
+    except Exception: by=None
     sem=_semester_by_id(request.args.get('semester_id')) if request.args.get('semester_id') else None
-    sem_no_raw=request.args.get('sem_no'); by_raw=request.args.get('batch_start_year')
-    if not sem and sem_no_raw not in (None,'') and by_raw not in (None,''):
-        try: sem=_batch_semester_row(int(by_raw),int(sem_no_raw))
+    if by is None and cls:
+        info=parse_cohort_class(cls)
+        if info: by=info.get('batch_start_year')
+    if not sem and sem_no_raw not in (None,'') and by is not None:
+        try: sem=_batch_semester_row(int(by),int(sem_no_raw))
         except Exception: sem=None
-    if sem and not dfrom and not dto:
+    if dfrom or dto:
+        report_from,report_to=dfrom,dto
+    elif period in ('daily','weekly','monthly'):
+        report_from,report_to=_report_period_bounds(period)
+    elif sem:
         sd1,sd2=_semester_window(sem, cls or None); report_from=sd1.isoformat(); report_to=sd2.isoformat()
     else:
         report_from,report_to=_report_date_range(period,dfrom,dto)

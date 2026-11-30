@@ -11,15 +11,18 @@
       </div>
     </div>
     <form class="row g-2 no-print" method="get" action="/attendance_record" id="recordFilterForm">
-      <div class="col-6 col-md-2"><select name="batch_start_year" class="form-select form-select-sm"><option value="">All batches</option>{% for b in batches or [] %}<option value="{{ b.batch_start_year }}" {% if batch_start_year==b.batch_start_year %}selected{% endif %}>{{ b.label }}</option>{% endfor %}</select></div>
-      <div class="col-6 col-md-2"><select name="sem_no" class="form-select form-select-sm"><option value="">All sems</option>{% for s in semesters %}{% if s.sem_no %}<option value="{{ s.sem_no }}" {% if selected_sem_no==s.sem_no %}selected{% endif %}>{{ s.label }}</option>{% endif %}{% endfor %}</select></div>
+      <div class="col-6 col-md-2"><select id="recordBatch" name="batch_start_year" class="form-select form-select-sm"><option value="">All batches</option>{% for b in batches or [] %}<option value="{{ b.batch_start_year }}" {% if batch_start_year==b.batch_start_year %}selected{% endif %}>{{ b.label }}</option>{% endfor %}</select></div>
+      <div class="col-6 col-md-2"><select id="recordSemester" name="semester_id" class="form-select form-select-sm"><option value="">All sems</option>{% for s in semesters %}{% if s.sem_no %}<option value="{{ s.id }}" {% if semester_id==s.id %}selected{% endif %}>{{ s.label }}</option>{% endif %}{% endfor %}</select></div>
       <div class="col-6 col-md-2"><select name="class" class="form-select form-select-sm"><option value="">All classes</option>{% for c in erp_classes|sort %}<option value="{{ c }}" {% if class_name==c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></div>
-      <div class="col-6 col-md-2"><select name="period" class="form-select form-select-sm"><option value="all" {% if period=='all' %}selected{% endif %}>All periods</option><option value="daily" {% if period=='daily' %}selected{% endif %}>Today</option><option value="weekly" {% if period=='weekly' %}selected{% endif %}>Last 7 days</option><option value="monthly" {% if period=='monthly' %}selected{% endif %}>Last 30 days</option><option value="semester" {% if period=='semester' %}selected{% endif %}>Semester</option></select></div>
-      <div class="col-6 col-md-2"><input type="date" name="from" class="form-control form-control-sm" value="{{ date_from or '' }}" title="From"></div>
-      <div class="col-6 col-md-2"><input type="date" name="to" class="form-control form-control-sm" value="{{ date_to or '' }}" title="To"></div>
+      <div class="col-6 col-md-2"><select id="recordPeriod" name="period" class="form-select form-select-sm"><option value="all" {% if period=='all' %}selected{% endif %}>All periods</option><option value="daily" {% if period=='daily' %}selected{% endif %}>Today</option><option value="weekly" {% if period=='weekly' %}selected{% endif %}>Last 7 days</option><option value="monthly" {% if period=='monthly' %}selected{% endif %}>Last 30 days</option><option value="semester" {% if period=='semester' %}selected{% endif %}>Semester</option></select></div>
+      <div class="col-6 col-md-2"><input id="recordFrom" type="date" name="from" class="form-control form-control-sm" value="{{ filter_from or '' }}" title="Custom from"></div>
+      <div class="col-6 col-md-2"><input id="recordTo" type="date" name="to" class="form-control form-control-sm" value="{{ filter_to or '' }}" title="Custom to"></div>
       <div class="col-6 col-md-2"><select name="absence" class="form-select form-select-sm"><option value="any" {% if absence=='any' %}selected{% endif %}>Any absence day</option><option value="full_day" {% if absence=='full_day' %}selected{% endif %}>Full-day absent only</option><option value="partial_day" {% if absence=='partial_day' %}selected{% endif %}>Partial-day absent only</option><option value="period_wise" {% if absence=='period_wise' %}selected{% endif %}>Period-wise absence</option><option value="none" {% if absence=='none' %}selected{% endif %}>No absence</option></select></div>
       <div class="col-12 col-md-auto d-flex gap-2"><button class="btn btn-sm btn-primary">Apply</button><a class="btn btn-sm btn-outline-secondary" href="/attendance_record">Reset</a></div>
     </form>
+    <div class="small text-muted mt-2">
+      Showing <strong>{{ scope_label or 'all semesters' }}</strong>{% if date_from %} from {{ date_from }} to {{ date_to or date_from }}{% endif %}.
+    </div>
   </div>
 
   {% if summary %}
@@ -29,7 +32,7 @@
     <div class="col-6 col-md-2"><div class="card erp-card p-2 erp-kpi"><div class="label">Credited</div><div class="value text-success">{{ summary.credited }}</div><div class="sub">P/Late/OD/ML</div></div></div>
     <div class="col-6 col-md-2"><div class="card erp-card p-2 erp-kpi"><div class="label">Absent/N</div><div class="value text-danger">{{ summary.absent }}</div><div class="sub">counted absences</div></div></div>
     <div class="col-6 col-md-2"><div class="card erp-card p-2 erp-kpi"><div class="label">Defaulters</div><div class="value text-warning">{{ summary.defaulters }}</div><div class="sub">below threshold</div></div></div>
-    <div class="col-6 col-md-2"><div class="card erp-card p-2 erp-kpi"><div class="label">Rows</div><div class="value">{{ summary.rows }}</div><div class="sub">{{ summary.counted }} counted periods</div></div></div>
+    <div class="col-6 col-md-2"><div class="card erp-card p-2 erp-kpi"><div class="label">Rows</div><div class="value">{{ summary.rows }}</div><div class="sub">{{ summary.counted }} counted · {{ summary.unmarked }} unmarked</div></div></div>
   </div>
   <div class="alert alert-secondary small py-2">{{ summary.note }}</div>
   {% endif %}
@@ -70,6 +73,15 @@
   const form=document.getElementById('recordFilterForm'); if(!form) return;
   const q=new URLSearchParams(new FormData(form)); const qs=q.toString();
   const a=document.getElementById('exportCsv'); if(a) a.href='/download_period_csv?'+qs;
+  const batch=document.getElementById('recordBatch');
+  const sem=document.getElementById('recordSemester');
+  const period=document.getElementById('recordPeriod');
+  const from=document.getElementById('recordFrom');
+  const to=document.getElementById('recordTo');
+  function clearDates(){ if(from) from.value=''; if(to) to.value=''; }
+  if(batch) batch.addEventListener('change',()=>{ if(sem) sem.value=''; clearDates(); form.submit(); });
+  if(sem) sem.addEventListener('change',()=>{ clearDates(); form.submit(); });
+  if(period) period.addEventListener('change',()=>{ clearDates(); form.submit(); });
 })();
 </script>
 {% endblock %}
