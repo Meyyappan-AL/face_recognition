@@ -212,6 +212,8 @@ Verified recently:
 - Remaining Wave 4 verification is manual browser CSV comparison, filter carry-over, print preview, mobile layout, and camera/accuracy checks on the deployment machine.
 - Classroom/records hardening verification: a temporary-DB smoke test passed `65` checks for the new batch semester label formula, plain-staff vs HOD/advisor/admin OD/Medical visibility and API blocking, date-scoped classroom classes/periods, server-side disallowed-submit rejection, allowed classroom submits, dynamic period options, Records `semester_id`/custom-date/current-window behavior, all absence filters, CSV exports, and inline-script syntax. `python -m py_compile app.py model.py` and `git diff --check` also pass.
 - Remaining manual QA for classroom/records: hard-refresh the browser and visually confirm the new class/period dropdown sequence, empty-state text, semester labels, and custom-date clearing behavior.
+- Startup/migration verification: fresh real-DB-copy import passed `121` batch/cohort checks; timetable version API/student timetable smoke passed `16` checks; importing the same DB twice kept `6` cohorts, `16` versions, `0` legacy version mappings, `0` duplicate version keys, and `0` duplicate active versions; main-route smoke passed `57/57` and the classroom/records smoke still passed `65/65`.
+- Fixed `api_admin_timetable_versions` returning an undefined `by` variable after the batch-semester migration changes.
 
 Important current local data state:
 
@@ -238,7 +240,10 @@ Do not hardcode user ids in application code. Test scripts should query the DB i
 ## 6. Pending Work / Known Gaps
 
 ### A. Batch-semester Phase 5 hardening
-- Run guarded migration smoke on a fresh copy of real `attendance.db` (backup first, temp DB path, workers off); verify S1-S8 per batch, cohort rows, no duplicate batch-sem rows, and key routes load.
+- Done: guarded migration smoke on a fresh copy of real `attendance.db` passed `121` checks: S1-S8 per batch, default dates, display labels, cohort keys/current classes, no duplicate batch-sem rows, active-student cohort coverage.
+- Fixed import-time startup order: batch-semester seed, cohort seed, semester-ID migration, and timetable-version seeding now run only after every helper is defined. Before this fix, swallowed `NameError`s left `class_cohorts` empty and skipped timetable/medical semester-ID migration.
+- Fixed timetable-version migration: legacy/global-semester versions are remapped to the class batch-semester without violating `(class_name,semester_id,version_no)` uniqueness; conflicts are preserved as inactive versions, and `seed_timetable_versions` now seeds under the class batch-semester instead of the legacy global current semester.
+- Applied guarded real-DB migration with backup `C:\Users\alagu\AppData\Local\Temp\opencode\startup_migration_attendance_backup_pre_20261201.db`: `6` cohort rows created, `0` legacy timetable-version semester mappings remain, `0` duplicate version keys, `0` duplicate active versions, `16` total versions preserved.
 - Audit any remaining user-facing global-semester assumptions and replace with batch-sem context where needed.
 - Manual browser QA for batch-sem UI (semesters, timetable, electives, reports/records/student dashboard/admin filters).
 

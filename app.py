@@ -835,18 +835,22 @@ def ensure_semester_seed():
         except Exception: pass
 
 def seed_timetable_versions():
-    """Migrate existing timetable JSON files into version 1 for the current semester."""
+    """Seed timetable JSON files into version 1 under each class batch-semester."""
     conn=_db(); c=conn.cursor()
     try:
         c.execute("SELECT id,start_date,end_date FROM semesters WHERE is_current=1 ORDER BY id DESC LIMIT 1")
-        sem=c.fetchone()
-        if not sem: return
-        sem_id,sem_start,sem_end=sem
-        today=datetime.date.today().isoformat()
-        effective_from=(sem_start or today).strip() or today
-        effective_to=(sem_end or '').strip() or None
-        now=datetime.datetime.utcnow().isoformat()
+        fallback=c.fetchone()
+        today=datetime.date.today().isoformat(); now=datetime.datetime.utcnow().isoformat()
         for cls in get_classes():
+            info=parse_cohort_class(cls); target=None
+            if info:
+                by=info['batch_start_year']; sn=int(info.get('sem_no') or 0) or current_sem_for_batch(by)
+                try: target=get_or_create_batch_semester(by,sn,actor='migration')
+                except Exception: target=None
+            elif fallback:
+                target={'id':fallback[0],'start_date':fallback[1],'end_date':fallback[2]}
+            if not target or target.get('id') is None: continue
+            sem_id=int(target['id'])
             c.execute("SELECT COUNT(*) FROM timetable_versions WHERE upper(class_name)=upper(?) AND semester_id=?", (cls,sem_id))
             if int(c.fetchone()[0] or 0): continue
             path=os.path.join(TIMETABLE_DIR,f"{cls}.json")
@@ -855,6 +859,8 @@ def seed_timetable_versions():
                 with open(path,'r',encoding='utf-8-sig') as f: data=json.load(f)
             except Exception:
                 continue
+            effective_from=(target.get('start_date') or today).strip() or today
+            effective_to=(target.get('end_date') or '').strip() or None
             c.execute("""INSERT INTO timetable_versions
                          (class_name,semester_id,version_no,effective_from,effective_to,timetable_json,
                           is_active,created_by,created_at,updated_at,notes)
@@ -915,45 +921,53 @@ def ensure_class_cohorts_seed():
         conn.close()
 
 def migrate_semester_ids_best_effort():
-    """Map existing global semester references to batch-sem rows when derivable; never rewrite historical class_name."""
+    """Map legacy semester references to batch-sem rows without version-key conflicts."""
     conn=_db(); c=conn.cursor()
     try:
-        # timetable_versions: infer batch from class_name, keep version row's class_name as historical
-        c.execute("SELECT id,class_name,semester_id,effective_from FROM timetable_versions")
-        for vid, cls, sem_id, eff in c.fetchall():
-            info=parse_cohort_class(cls)
-            if not info: continue
-            by=info['batch_start_year']
-            desired_sem_no=int(info.get('sem_no') or 0) or int(current_sem_for_batch(by,on_date=eff or datetime.date.today().isoformat()))
-            target=get_or_create_batch_semester(by,desired_sem_no,actor='migration')
-            if target and target.get('id') and int(target.get('id'))!=int(sem_id or 0):
-                c.execute("UPDATE timetable_versions SET semester_id=? WHERE id=?", (int(target['id']), vid))
+        c.execute("SELECT id,class_name,semester_id,effective_from,version_no,is_active FROM timetable_versions")
+        for vid, cls, sem_id, eff, version_no, is_active in c.fetchall():
+            try:
+                info=parse_cohort_class(cls)
+                if not info: continue
+                by=info['batch_start_year']
+                desired_sem_no=int(info.get('sem_no') or 0) or int(current_sem_for_batch(by,on_date=eff or datetime.date.today().isoformat()))
+                target=get_or_create_batch_semester(by,desired_sem_no,actor='migration')
+                if not target or not target.get('id'): continue
+                target_id=int(target['id'])
+                if target_id==int(sem_id or 0): continue
+                conflict=c.execute("SELECT id FROM timetable_versions WHERE upper(class_name)=upper(?) AND semester_id=? AND version_no=? AND id<>?",(cls,target_id,version_no,vid)).fetchone()
+                if conflict:
+                    next_no=int(c.execute("SELECT COALESCE(MAX(version_no),0)+1 FROM timetable_versions WHERE upper(class_name)=upper(?) AND semester_id=?",(cls,target_id)).fetchone()[0] or 1)
+                    c.execute("UPDATE timetable_versions SET semester_id=?, version_no=?, is_active=0 WHERE id=?",(target_id,next_no,vid))
+                else:
+                    active_conflict=c.execute("SELECT id FROM timetable_versions WHERE upper(class_name)=upper(?) AND semester_id=? AND is_active=1 AND id<>?",(cls,target_id,vid)).fetchone()
+                    c.execute("UPDATE timetable_versions SET semester_id=?, is_active=? WHERE id=?",(target_id,0 if (is_active and active_conflict) else is_active,vid))
+            except Exception: pass
+        conn.commit()
         # medical_requests: prefer class_name batch, fallback to student's current class
         c.execute("SELECT id,class_name,student_id,semester_id,from_date FROM medical_requests")
         for rid, cls, sid, sem_id, from_date in c.fetchall():
-            info=parse_cohort_class(cls)
-            if not info and sid:
-                try:
+            try:
+                info=parse_cohort_class(cls)
+                if not info and sid:
                     c.execute("SELECT class FROM students WHERE id=?",(sid,))
                     sr=c.fetchone(); info=parse_cohort_class(sr[0]) if sr and sr[0] else None
-                except Exception: info=None
-            if not info: continue
-            by=info['batch_start_year']
-            old=_semester_by_id(sem_id) if sem_id else None
-            if old and old.get('batch_start_year')==by and old.get('sem_no'):
-                continue
-            sn=current_sem_for_batch(by,on_date=from_date or datetime.date.today().isoformat())
-            sem=get_or_create_batch_semester(by,sn,actor='migration')
-            if sem and sem.get('id'):
-                c.execute("UPDATE medical_requests SET semester_id=? WHERE id=?", (int(sem['id']), rid))
+                if not info: continue
+                by=info['batch_start_year']
+                old=_semester_by_id(sem_id) if sem_id else None
+                if old and old.get('batch_start_year')==by and old.get('sem_no'):
+                    continue
+                sn=current_sem_for_batch(by,on_date=from_date or datetime.date.today().isoformat())
+                sem=get_or_create_batch_semester(by,sn,actor='migration')
+                if sem and sem.get('id'):
+                    c.execute("UPDATE medical_requests SET semester_id=? WHERE id=?", (int(sem['id']), rid))
+            except Exception: pass
         conn.commit()
     except Exception:
         try: conn.rollback()
         except Exception: pass
     finally:
         conn.close()
-
-init_db(); seed_defaults(); ensure_semester_seed(); seed_timetable_versions(); ensure_class_cohorts_seed(); migrate_semester_ids_best_effort()
 
 def cohort_rows(batch_start_year=None, active_only=True):
     conn=_db(); c=conn.cursor(); rows=[]
@@ -1047,8 +1061,6 @@ def apply_batch_rollover(batch_start_year, to_sem_no=None, actor='admin'):
         conn.close()
     audit_log('class_cohorts',str(by),'rollover',None,{'batch_start_year':by,'to_sem_no':to_sem,'changes':changed},details='Admin applied batch rollover')
     return {'ok':True,'batch_start_year':by,'batch_label':batch_label(by),'to_sem_no':to_sem,'changes':changed,'note':preview['note']}
-
-init_db(); seed_defaults(); ensure_semester_seed(); seed_timetable_versions(); ensure_class_cohorts_seed(); migrate_semester_ids_best_effort()
 
 # ==============================================================================
 # AUTH / DECORATORS
@@ -2012,12 +2024,12 @@ def _timetable_versions_payload():
     sem, by=_resolve_batch_sem_from_request()
     sem_id=int(sem['id']) if sem and sem.get('id') else None
     rows=_timetable_version_rows(cls or None,sem_id,include_hidden=(session.get('role')=='admin'))
-    return cls, sem, sem_id, rows
+    return cls, sem, by, sem_id, rows
 
 @app.route('/api/admin/timetable/versions', methods=['GET'])
 @admin_required
 def api_admin_timetable_versions():
-    cls, sem, sem_id, rows=_timetable_versions_payload()
+    cls, sem, by, sem_id, rows=_timetable_versions_payload()
     if cls and sem_id is not None and not rows:
         info=parse_cohort_class(cls)
         try:
@@ -8053,6 +8065,8 @@ def download_defaulters_csv():
         out.write(','.join('"'+str(x or '').replace('"','""')+'"' for x in [reg,name,cn,a['p'],a['a'],a['od'],a['l'],a['t'],pct,'YES',electives])+'\n')
     mem=io.BytesIO(out.getvalue().encode('utf-8-sig')); mem.seek(0)
     return send_file(mem, as_attachment=True, download_name='defaulters.csv', mimetype='text/csv')
+
+init_db(); seed_defaults(); ensure_semester_seed(); ensure_class_cohorts_seed(); migrate_semester_ids_best_effort(); seed_timetable_versions()
 
 if callable(globals().get('_face_recover_interrupted_jobs')): _face_recover_interrupted_jobs()
 if callable(globals().get('_start_notify_worker')): _start_notify_worker()
